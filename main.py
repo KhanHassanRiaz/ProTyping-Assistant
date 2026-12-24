@@ -16,7 +16,7 @@ from symspellpy import SymSpell
 from voice import VoiceSession, paste_via_clipboard
 from sounds import beep
 from correction import TextCorrection, NotReady
-from spelling import SpellCorrector, protected_words
+from spelling import SpellCorrector, add_user_word, protected_words
 
 def get_resource_path(relative_path):
     try:
@@ -117,10 +117,10 @@ def load_dictionaries():
                     key = key.strip().lower()
                     val = val.strip()
                     custom_map[key] = val
-                    sym_spell.create_dictionary_entry(val.lower(), 999999)
+                    add_user_word(sym_spell, val.lower())
                 elif line:
                     custom_lines.append(line)
-                    sym_spell.create_dictionary_entry(line.lower(), 999999)
+                    add_user_word(sym_spell, line.lower())
                     
     # Load voice fixes
     if os.path.exists(voice_corrections_path):

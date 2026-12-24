@@ -30,7 +30,7 @@ class SpellingTest(unittest.TestCase):
         self.assertEqual(fix("wich one"), "which one")
 
     def test_word_spelled_the_way_it_sounds(self):
-        self.assertEqual(fix("Nolij is power"), "Knowledge is power")
+        self.assertEqual(fix("nolij is power"), "knowledge is power")
 
     def test_common_words_win_over_rare_ones_that_sound_alike(self):
         self.assertEqual(fix("becoz it is"), "because it is")
@@ -44,6 +44,28 @@ class SpellingTest(unittest.TestCase):
     def test_new_words_and_dropped_apostrophes_are_left_for_later(self):
         same = "i dont goin, take a selfie nite, cya, enuf"
         self.assertEqual(fix(same), same)
+
+    def test_everyday_roman_urdu_lines_are_untouched(self):
+        for line in ("kitnay baje aao gay", "main ghar jaa rahi hu", "assalam alaikum", "walaikum assalam",
+                     "main ne khana kha liya", "ye kaam kar do", "jaldi aao", "eid mubarak",
+                     "please send me the file jaldi"):
+            self.assertEqual(fix(line), line)
+
+    def test_names_are_untouched(self):
+        for line in ("Riaz sent it", "Zainab said yes", "Imran said yes", "Rizwan said yes",
+                     "Thanks! Zubair will come", "junaid said yes", "use NVDA with JAWS"):
+            self.assertEqual(fix(line), line)
+
+    def test_more_chat_shorthand_is_untouched(self):
+        same = ("btw idc abt that tbh, lmao rofl srsly wtf ppl hru sry hiii sooo, "
+                "wasnt werent arent youll theyll")
+        self.assertEqual(fix(same), same)
+
+    def test_reloading_the_custom_dictionary_does_not_add_up(self):
+        sym = symspellpy.SymSpell()
+        spelling.add_user_word(sym, "kashif")
+        spelling.add_user_word(sym, "kashif")
+        self.assertEqual(sym.words["kashif"], spelling.USER_WORD_COUNT)
 
     def test_capitals_are_kept(self):
         self.assertEqual(fix("RECIEVE"), "RECEIVE")

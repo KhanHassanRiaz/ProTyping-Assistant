@@ -29,7 +29,10 @@ A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard
 
 ## Decisions (Phase 1)
 
-- Lines that look like Roman Urdu are not corrected.
+- A line with any known Roman Urdu word is not corrected.
+- A capitalised word is only fixed for swapped or doubled letters, so names survive.
+- Lowercase names not in the custom dictionary can still be changed; adding them there protects them.
+- Alt+F8 does nothing in consoles, File Explorer and on the desktop.
 - Words shorter than three letters, chat shorthand, words with apostrophes or hyphens, mixed-case words
   and capitalised words inside a sentence are not corrected.
 - `enuf` and similar chat spellings are left alone; rare dictionary words are never used as corrections.

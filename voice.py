@@ -16,7 +16,8 @@ SILENCE_TIMEOUT = 3.5
 PHRASE_LIMIT = 15
 CLIPBOARD_RESTORE_DELAY = 0.5
 
-_paste_lock = threading.Lock()
+# Held by anything that drives the clipboard and keyboard, so pastes never interleave.
+paste_lock = threading.RLock()
 
 
 def apply_voice_filter(text, fixes):
@@ -29,7 +30,7 @@ def apply_voice_filter(text, fixes):
 
 
 def paste_via_clipboard(text):
-    with _paste_lock:
+    with paste_lock:
         try:
             old_clip = pyperclip.paste()
         except Exception:

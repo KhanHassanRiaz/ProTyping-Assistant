@@ -10,7 +10,8 @@ from symspellpy import Verbosity
 SHORTHAND = frozenset("""
 plz pls thx tnx ty btw brb lol omg idk imo asap msg pic vid info bro sis dm
 gud gn gm ok okay hmm hmmm ya yah yep nope gonna wanna gotta kinda lemme
-goin nite cya thru coz cuz enuf
+goin nite tonite cya thru coz cuz enuf
+abt idc tbh lmao rofl srsly wtf ppl hru sry hii ttyl smh ngl fyi irl jk np ofc tmrw
 """.split())
 
 # Newer words the frequency dictionary does not have, and contractions typed
@@ -18,16 +19,20 @@ goin nite cya thru coz cuz enuf
 NOT_MISSPELLINGS = frozenset("""
 selfie emoji wifi whatsapp youtube facebook instagram gmail google online offline
 dont cant wont isnt didnt doesnt im ive youre thats
+wasnt werent arent hasnt havent hadnt couldnt shouldnt wouldnt youll theyll youve theyre
+hes shes whats heres theres lets aint
 """.split())
 
 # Frequent Roman Urdu words that are not English words.
 ROMAN_URDU = frozenset("""
-aap abhi accha acha agar aik apna apni bhai bhe bhi bohat bahut chahiye chalo dekho
-diya gaya gayi han haan hain hai hamain hoga hogi hota hoti hua hui jaisay jaise jab
-kab kaha kahan kaisay kaise kal kam karain karein karna karo karun karoon kay kiya
-kuch kya kyun laykin lekin liye mainay mera meri mujhe nahi nahin paas pehlay pehle
-phir raha rahay rahe rahi sab sahi saath shukriya sirf tha thay theek thi tum tumhara
-waghera wala wali woh wohi yaar yahan yeh zaroor zyada kia hun hoon
+aao aaye aap abhi accha acha agar aik alaikum apna apni apne assalam baad baje bata batao
+bhai bhe bhi bohat bahut chahiye chalo dekho diya dono eid gaya gaye gayi ghar han haan hain
+hai hamain ho hoga hogi hota hoti hua hui hun hoon hu inshallah jaa jaisay jaise jab jaldi
+jao ka kab kaha kahan kaisay kaise kal karain karein karna karo karun karoon kar kay ke kha
+khana ki kia kitna kitnay kitne kiya ko koi kuch kya kyun laykin lekin liya liye mainay
+mashallah mera meri milte mubarak mujhe nahi nahin ne paas paani pehlay pehle phir raha
+rahay rahe rahi sab sahi salam saath se shukriya sirf tha thay theek thi tum tumhara
+waghera walaikum wala wali woh wohi yaar yahan yeh zaroor zyada
 """.split())
 
 PHONETIC_MIN_LENGTH = 4
@@ -37,6 +42,11 @@ FREQUENCY_WEIGHT = 0.1  # per factor of ten, against similarity on a 0-1 scale
 # capitalised word starting a sentence may be a name, so it needs a commoner one.
 MIN_COUNT = 1_000_000
 NAME_MIN_COUNT = 5_000_000
+# A sound match spelled quite differently must be this much longer than what was
+# typed (silent letters, as in "nolij"). Without this, names turn into other words.
+DISTANT_EXTRA_LETTERS = 2
+ACRONYM_MAX_LENGTH = 5
+USER_WORD_COUNT = 999_999
 CLEAR_WINNER_RATIO = 10
 
 
@@ -44,6 +54,13 @@ def protected_words(custom_map, extra_lines=()):
     """Every word the user put in the custom dictionary, lower-cased."""
     entries = list(custom_map) + list(custom_map.values()) + list(extra_lines)
     return {word for entry in entries for word in re.findall(r"[^\W\d_]+", entry.lower())}
+
+
+def add_user_word(sym_spell, word):
+    """Make a custom-dictionary word known. Safe to call on every reload."""
+    missing = USER_WORD_COUNT - sym_spell.words.get(word, 0)
+    if missing > 0:
+        sym_spell.create_dictionary_entry(word, missing)
 
 
 def _sound_keys(word):
@@ -63,7 +80,7 @@ def _closeness(a, b):
 def _looks_roman_urdu(line):
     words = re.findall(r"[a-z]+", line.lower())
     hits = sum(word in ROMAN_URDU for word in words)
-    return hits >= 2 or (hits == 1 and len(words) <= 3)
+    return hits > 0  # these are not English words, so one is evidence enough
 
 
 class SpellCorrector:
@@ -98,6 +115,8 @@ class SpellCorrector:
         if (len(word) < 3
                 or lower in protected or lower in SHORTHAND or lower in ROMAN_URDU
                 or lower in NOT_MISSPELLINGS
+                or re.search(r"(.)\1\1", lower)  # "sooo", "hiii"
+                or (word.isupper() and len(word) <= ACRONYM_MAX_LENGTH)
                 or lower in self.sym_spell.words
                 or not (word.islower() or word.isupper() or capitalised)
                 or (capitalised and not sentence_start)):
@@ -105,6 +124,9 @@ class SpellCorrector:
         best = self._best_match(lower)
         minimum = NAME_MIN_COUNT if capitalised else MIN_COUNT
         if best is None or self.sym_spell.words.get(best, 0) < minimum:
+            return word
+        # A capital may mean a name: only fix swapped or doubled letters there.
+        if capitalised and set(best) != set(lower):
             return word
         if word.isupper():
             return best.upper()
@@ -120,14 +142,17 @@ class SpellCorrector:
         sounding = {s.term for s in near if keys & _sound_keys(s.term)}
         if len(word) >= PHONETIC_MIN_LENGTH:
             sounding.update(w for key in keys for w in self.index.get(key, ())
-                            if _similarity(word, w) >= PHONETIC_MIN_SIMILARITY)
+                            if len(w) >= len(word) + DISTANT_EXTRA_LETTERS
+                            and _similarity(word, w) >= PHONETIC_MIN_SIMILARITY)
+        sounding = {w for w in sounding if len(w) >= len(word) - 1}
         if sounding:
             return max(sounding, key=lambda w: (
                 _closeness(word, w)
                 + FREQUENCY_WEIGHT * math.log10(self.sym_spell.words[w])))
 
         # 2. One letter off, and one candidate is far more common than the rest.
-        one_off = sorted((s for s in near if s.distance == 1), key=lambda s: -s.count)
+        one_off = sorted((s for s in near if s.distance == 1 and len(s.term) >= len(word) - 1),
+                         key=lambda s: -s.count)
         if one_off and (len(one_off) == 1
                         or one_off[0].count >= CLEAR_WINNER_RATIO * one_off[1].count):
             return one_off[0].term

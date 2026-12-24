@@ -1,11 +1,13 @@
 import os
 import sys
+import threading
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import correction
+import voice
 
 
 class FakeApp:
@@ -44,6 +46,7 @@ class CorrectionTest(unittest.TestCase):
             (correction.pyperclip, "paste", lambda: app.clipboard),
             (correction.time, "sleep", lambda seconds: None),
             (correction, "paste_via_clipboard", app.paste),
+            (correction, "_window_class", lambda: "Notepad"),
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -102,6 +105,46 @@ class CorrectionTest(unittest.TestCase):
         app = FakeApp("teh", selection="teh")
         self.make(app, not_ready).run()
         self.assertEqual(self.spoken, ["Still loading, try again"])
+
+    def test_no_failure_leaves_everything_selected(self):
+        def broken(text):
+            raise correction.NotReady
+
+        app = FakeApp("teh")
+        self.make(app, broken).run()
+        self.assertEqual(app.keys[-1], "right")
+
+    def test_empty_copy_does_not_leave_everything_selected(self):
+        app = FakeApp("")
+        self.make(app).run()
+        self.assertEqual(app.keys[-1], "right")
+
+    def test_consoles_and_file_windows_get_no_keys(self):
+        for window in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "CabinetWClass", "Progman"):
+            app = FakeApp("teh")
+            self.spoken.clear()
+            tool = self.make(app)
+            with mock.patch.object(correction, "_window_class", lambda: window):
+                tool.run()
+            self.assertEqual((app.keys, self.spoken), ([], ["This is not a text box"]))
+
+    def test_dictation_cannot_paste_in_the_middle_of_a_correction(self):
+        free = []
+
+        def try_lock():
+            got = voice.paste_lock.acquire(blocking=False)
+            free.append(got)
+            if got:
+                voice.paste_lock.release()
+
+        def correct(text):
+            other = threading.Thread(target=try_lock)
+            other.start()
+            other.join()
+            return text
+
+        self.make(FakeApp("teh"), correct).run()
+        self.assertEqual(free, [False])
 
     def test_second_press_while_running_is_ignored(self):
         app = FakeApp("teh")
