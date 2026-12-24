@@ -2,7 +2,7 @@ ENGLISH INSTRUCTIONS
 
 INTRODUCTION
 If you struggle with spelling or want fast and accurate English typing, ProTyping Assistant is the perfect solution for you. 
-This tool runs silently in the background and helps you type faster using smart suggestions, voice typing, and custom shortcuts.
+This tool runs silently in the background and helps you type faster using spelling correction, voice typing, and custom shortcuts.
 
 GETTING STARTED
 After installing the ProTyping Assistant, it will automatically run in the background. A Settings window will appear where you can enable the assistant, set it to start with Windows, and find the instructions.
@@ -11,12 +11,12 @@ Note that you can only run one instance of this program at a time. If you try to
 
 HOW TO USE THE FEATURES
 
-1. Word Suggestions (Alt + F8)
-Type a word in any text editor or edit box. If you think the spelling is wrong, select the word using Ctrl + Shift + Left Arrow.
+1. Spelling Correction (Alt + F8)
+Select some text to fix only that part, or select nothing to fix the whole text box, then press Alt + F8.
 
-Press Alt + F8 to open a window named ProTyping Assistant with a list of suggestions. Use your Up and Down arrow keys to navigate the list, and press Enter on the correct word.
+You will hear "Selection corrected", "Text corrected" or "No corrections needed". Press Ctrl + Z to undo. Press Shift + Alt + F8 to copy the text as it was before the last correction.
 
-Your focus will automatically return to your editor, and the correct word will replace the misspelled one.
+It works without internet. Lines written in Roman Urdu are left as they are. Words in your custom dictionary are never changed.
 
 2. Voice Typing (Alt + F9)
 Press Alt + F9 to activate voice typing. You will hear a high-pitch beep indicating it is ready to listen.
@@ -53,7 +53,7 @@ Happy Typing!
 ROMAN URDU INSTRUCTIONS
 
 INTRODUCTION
-Agar aap ki spelling weak hai ya aap fast aur accurate English typing karna chahtay hain, toh ProTyping Assistant aap k liye aik behtareen solution hai. Yeh tool background main chup kar chalta hai aur smart suggestions, voice typing, aur custom shortcuts k zariye aap ki typing speed barhata hai.
+Agar aap ki spelling weak hai ya aap fast aur accurate English typing karna chahtay hain, toh ProTyping Assistant aap k liye aik behtareen solution hai. Yeh tool background main chup kar chalta hai aur spelling correction, voice typing, aur custom shortcuts k zariye aap ki typing speed barhata hai.
 
 GETTING STARTED
 ProTyping Assistant install karnay k baad, yeh automatically background main chalna shuru ho jayega. Screen par aik Settings dialog open hoga jahan say aap autostart on kar saktay hain, program ko enable kar saktay hain aur instructions access kar saktay hain.
@@ -62,12 +62,12 @@ Yaad rakhain k aik waqt main is program ki sirf aik hi copy chal sakti hai. Agar
 
 HOW TO USE THE FEATURES
 
-1. Word Suggestions (Alt + F8)
-Kisi bhi text editor ya edit box main apna word type karain. Agar aap ko lagay k spelling ghalat hai, toh us word ko Ctrl + Shift + Left Arrow say select kar lain.
+1. Spelling Correction (Alt + F8)
+Sirf kuch hissa theek karna ho to usay select karain, warna kuch select na karain to poora text theek hoga. Phir Alt + F8 press karain.
 
-Phir Alt + F8 press karain jis say ProTyping Assistant k naam say aik window open hogi. Up aur Down arrow keys use kar k list main navigate karain aur sahi word par Enter press karain.
+Aap "Selection corrected", "Text corrected" ya "No corrections needed" sunaingay. Undo k liye Ctrl + Z press karain. Correction say pehlay wala text copy karnay k liye Shift + Alt + F8 press karain.
 
-Aap ka focus automatically wapas aap k editor main aa jayega aur ghalat word ki jagah sahi word replace ho jayega.
+Yeh internet k baghair kaam karta hai. Roman Urdu wali lines ko nahi chhera jata. Custom dictionary k alfaz kabhi tabdeel nahi hotay.
 
 2. Voice Typing (Alt + F9)
 Voice typing start karnay k liye Alt + F9 press karain. Aap ko aik high pitch beep sunai degi jis ka matlab hai k mic on ho gaya hai.

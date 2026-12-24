@@ -1,0 +1,131 @@
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import correction
+
+
+class FakeApp:
+    """A text box plus the clipboard, driven by the keys the tool sends."""
+
+    def __init__(self, text, selection=""):
+        self.text = text
+        self.selection = selection
+        self.clipboard = "user clipboard"
+        self.keys = []
+
+    def send(self, key):
+        self.keys.append(key)
+        if key == "ctrl+c" and self.selection:
+            self.clipboard = self.selection
+        elif key == "ctrl+a":
+            self.selection = self.text
+        elif key == "right":
+            self.selection = ""
+
+    def paste(self, value):
+        self.text = self.text.replace(self.selection, value, 1)
+        self.selection = ""
+
+
+class CorrectionTest(unittest.TestCase):
+    def setUp(self):
+        self.spoken = []
+        self.beeps = []
+
+    def make(self, app, correct=lambda text: text.replace("teh", "the")):
+        for target, name, value in (
+            (correction.keyboard, "send", app.send),
+            (correction.keyboard, "release", lambda key: None),
+            (correction.pyperclip, "copy", lambda value: setattr(app, "clipboard", value)),
+            (correction.pyperclip, "paste", lambda: app.clipboard),
+            (correction.time, "sleep", lambda seconds: None),
+            (correction, "paste_via_clipboard", app.paste),
+        ):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return correction.TextCorrection(correct, speak=self.spoken.append,
+                                         beep=lambda f, ms: self.beeps.append(f))
+
+    def test_only_the_selection_is_replaced(self):
+        app = FakeApp("teh one and teh two", selection="teh two")
+        self.make(app).run()
+        self.assertEqual(app.text, "teh one and the two")
+        self.assertEqual(self.spoken, ["Selection corrected"])
+        self.assertNotIn("ctrl+a", app.keys)
+        self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_without_a_selection_the_whole_text_is_corrected(self):
+        app = FakeApp("teh one and teh two")
+        self.make(app).run()
+        self.assertEqual(app.text, "the one and the two")
+        self.assertEqual(self.spoken, ["Text corrected"])
+        self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_nothing_to_fix_releases_the_select_all(self):
+        app = FakeApp("all good")
+        self.make(app).run()
+        self.assertEqual(self.spoken, ["No corrections needed"])
+        self.assertEqual(app.keys, ["ctrl+c", "ctrl+a", "ctrl+c", "right"])
+        self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_empty_box(self):
+        app = FakeApp("")
+        self.make(app).run()
+        self.assertEqual(self.spoken, ["No text found"])
+        self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_very_long_text_is_refused(self):
+        app = FakeApp("teh " * 3000)
+        self.make(app).run()
+        self.assertEqual(self.spoken, ["Text is too long"])
+        self.assertEqual(app.text, "teh " * 3000)
+        self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_a_failure_is_spoken_and_clipboard_restored(self):
+        def broken(text):
+            raise ValueError
+
+        app = FakeApp("teh", selection="teh")
+        self.make(app, broken).run()
+        self.assertEqual(self.spoken, ["Correction failed"])
+        self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_pressed_before_the_dictionary_is_ready(self):
+        def not_ready(text):
+            raise correction.NotReady
+
+        app = FakeApp("teh", selection="teh")
+        self.make(app, not_ready).run()
+        self.assertEqual(self.spoken, ["Still loading, try again"])
+
+    def test_second_press_while_running_is_ignored(self):
+        app = FakeApp("teh")
+        calls = []
+
+        def correct(text):
+            calls.append(text)
+            tool.run()
+            return text
+
+        tool = self.make(app, correct)
+        tool.run()
+        self.assertEqual(calls, ["teh"])
+
+    def test_original_text_can_be_copied_back(self):
+        app = FakeApp("teh end")
+        tool = self.make(app)
+        tool.copy_original()
+        self.assertEqual(self.spoken, ["Nothing to restore"])
+        tool.run()
+        tool.copy_original()
+        self.assertEqual(app.clipboard, "teh end")
+        self.assertEqual(self.spoken[-1], "Original text copied")
+
+
+if __name__ == "__main__":
+    unittest.main()

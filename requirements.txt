@@ -1,0 +1,9 @@
+PyQt5
+keyboard
+pyperclip
+pyaudio
+pyttsx3
+SpeechRecognition
+symspellpy
+metaphone
+jellyfish

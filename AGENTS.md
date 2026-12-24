@@ -1,0 +1,42 @@
+# ProTyping Assistant: project rules
+
+A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard`, pyttsx3).
+
+## Rules (from the upgrade brief)
+
+1. Study and reuse the existing systems; do not duplicate speech, settings, dictionary or clipboard handling.
+2. The corrector (phonetic spelling and LanguageTool) must work fully offline after the one-time download, with no API key.
+3. Keep the installer small; download engine, data and Java runtime on first run with consent.
+4. Never change the user's meaning when correcting; only Tone polish may rewrite style, and only when asked.
+5. Everything is usable with keyboard and NVDA alone; announce every result by speech.
+6. Respect the custom dictionary; never "correct" a word the user added.
+7. Store the API key encrypted; never log it or the user's text.
+8. Preserve capitalisation, punctuation, line breaks, emails, URLs and numbers.
+9. Make reasonable decisions without asking and record them here.
+
+## Agreed changes to the brief
+
+- Alt+F8 (and later Alt+F10) acts on the selected text, or on the whole text when nothing is selected.
+- The word suggestion list is removed.
+- Rich formatting need not be preserved (the main use is messaging). Line breaks and emojis are.
+- Voice typing: English and Urdu are both online (Google). Alt+F11 switches the language.
+- Alt+F7 (Settings) already exists.
+
+## Still open
+
+- The brief gives Alt+F10 to Tone polish and Alt+F11 to the custom dictionary, but the app uses them
+  for short-code expansion and language switching. Decide before Phase 3.
+
+## Decisions (Phase 1)
+
+- Lines that look like Roman Urdu are not corrected.
+- Words shorter than three letters, chat shorthand, words with apostrophes or hyphens, mixed-case words
+  and capitalised words inside a sentence are not corrected.
+- `enuf` and similar chat spellings are left alone; rare dictionary words are never used as corrections.
+- Ctrl+Z is the normal undo. Shift+Alt+F8 copies the text from before the last correction.
+- Text over 10,000 characters is refused.
+- The app cannot tell whether the cursor is in a text box. It pastes only when something changed.
+
+## Tests
+
+`python -m unittest discover tests`

@@ -8,14 +8,15 @@ import os
 import pyttsx3
 import winreg
 import shutil
-import difflib
-from PyQt5.QtWidgets import QApplication, QListWidget, QDialog, QVBoxLayout, QCheckBox, QPushButton, QMessageBox
+from PyQt5.QtWidgets import QApplication, QDialog, QVBoxLayout, QCheckBox, QPushButton, QMessageBox
 from PyQt5.QtCore import pyqtSignal, QObject, Qt, QTimer
 from PyQt5.QtNetwork import QLocalServer, QLocalSocket
 import symspellpy
-from symspellpy import SymSpell, Verbosity
+from symspellpy import SymSpell
 from voice import VoiceSession, paste_via_clipboard
 from sounds import beep
+from correction import TextCorrection, NotReady
+from spelling import SpellCorrector, protected_words
 
 def get_resource_path(relative_path):
     try:
@@ -47,11 +48,10 @@ except Exception:
     dictionary_path = get_resource_path(os.path.join("symspellpy", "frequency_dictionary_en_82_765.txt"))
     sym_spell.load_dictionary(dictionary_path, term_index=0, count_index=1)
 
-sorted_dict_items = sorted(sym_spell.words.items(), key=lambda x: x[1], reverse=True)
-common_words_list = [item[0] for item in sorted_dict_items[:25000]]
-
 custom_map = {}
+custom_lines = []
 voice_fixes_map = {}
+spell_corrector = None
 is_urdu = False
 last_lang_toggle_time = 0
 last_exit_time = 0
@@ -102,8 +102,9 @@ if not os.path.exists(instructions_dest_path):
             f.write("")
 
 def load_dictionaries():
-    global custom_map, voice_fixes_map
+    global custom_map, custom_lines, voice_fixes_map
     custom_map = {}
+    custom_lines = []
     voice_fixes_map = {}
     
     # Load typing dict
@@ -118,6 +119,7 @@ def load_dictionaries():
                     custom_map[key] = val
                     sym_spell.create_dictionary_entry(val.lower(), 999999)
                 elif line:
+                    custom_lines.append(line)
                     sym_spell.create_dictionary_entry(line.lower(), 999999)
                     
     # Load voice fixes
@@ -130,6 +132,18 @@ def load_dictionaries():
                     voice_fixes_map[bad_phrase.strip().lower()] = good_phrase.strip()
 
 load_dictionaries()
+
+def load_spell_corrector():
+    global spell_corrector
+    spell_corrector = SpellCorrector(sym_spell)
+
+def correct_text(text):
+    if spell_corrector is None:
+        raise NotReady
+    load_dictionaries()  # pick up words added since start-up
+    return spell_corrector.correct(text, protected_words(custom_map, custom_lines))
+
+text_correction = TextCorrection(correct_text, speak=speak_text, beep=beep)
 
 def is_listening():
     return voice_session is not None and not voice_session.stopped.is_set()
@@ -182,7 +196,6 @@ def toggle_language():
         start_listening()
 
 class SignalHelper(QObject):
-    show_suggestions = pyqtSignal(list, str)
     show_settings = pyqtSignal()
 
 def paste_text(text_to_paste):
@@ -194,81 +207,6 @@ def paste_text(text_to_paste):
     time.sleep(0.2)
     pyperclip.copy(old_clip)
 
-class SuggestionDialog(QDialog):
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle("ProTyping Assistant")
-        self.setAccessibleName("Suggestions")
-        self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
-        self.resize(300, 300)
-        self.raw_word = ""
-        layout = QVBoxLayout()
-        self.list_widget = QListWidget()
-        self.list_widget.setAccessibleName("Suggestions")
-        font = self.list_widget.font()
-        font.setPointSize(14)
-        self.list_widget.setFont(font)
-        self.list_widget.itemActivated.connect(self.accept_selection)
-        layout.addWidget(self.list_widget)
-        self.setLayout(layout)
-
-    def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape:
-            self.hide()
-            threading.Thread(target=paste_text, args=(self.raw_word,), daemon=True).start()
-        else:
-            super().keyPressEvent(event)
-
-    def accept_selection(self):
-        selected_item = self.list_widget.currentItem()
-        if selected_item:
-            selected_word = selected_item.text()
-            self.hide()
-            if selected_word == "No matches found":
-                threading.Thread(target=paste_text, args=(self.raw_word,), daemon=True).start()
-            else:
-                leading_space = self.raw_word[:len(self.raw_word)-len(self.raw_word.lstrip())]
-                trailing_space = self.raw_word[len(self.raw_word.rstrip()):]
-                if not trailing_space:
-                    trailing_space = " "
-                final_word = leading_space + selected_word + trailing_space
-                threading.Thread(target=paste_text, args=(final_word,), daemon=True).start()
-
-def get_extended_suggestions(word):
-    suggestions = []
-    word_lower = word.lower()
-    
-    if word_lower in custom_map:
-        suggestions.append(custom_map[word_lower])
-
-    prefix_matches = [w for w in common_words_list if w.startswith(word_lower)]
-    for w in prefix_matches[:7]:
-        if w not in suggestions:
-            suggestions.append(w)
-
-    suggestions_obj = sym_spell.lookup(word_lower, Verbosity.ALL, max_edit_distance=2, include_unknown=False)
-    for suggestion in suggestions_obj[:5]:
-        if suggestion.term not in suggestions:
-            suggestions.append(suggestion.term)
-
-    if len(suggestions) < 10:
-        fuzzy_matches = difflib.get_close_matches(word_lower, common_words_list, n=7, cutoff=0.6)
-        for w in fuzzy_matches:
-            if w not in suggestions:
-                suggestions.append(w)
-
-    if not suggestions or (len(suggestions) == 1 and suggestions[0] == word_lower):
-        if len(word_lower) >= 3:
-            substring_matches = [w for w in common_words_list if word_lower in w]
-            for w in substring_matches[:5]:
-                if w not in suggestions:
-                    suggestions.append(w)
-
-    if not suggestions or (len(suggestions) == 1 and suggestions[0] == word_lower):
-        suggestions = ["No matches found"]
-
-    return suggestions[:15]
-
 def get_clipboard_text_safely():
     raw_word = ""
     for _ in range(15):
@@ -277,26 +215,6 @@ def get_clipboard_text_safely():
         if raw_word.strip():
             break
     return raw_word
-
-def on_correction_hotkey():
-    time.sleep(0.4)
-    keyboard.release('alt')
-    old_clipboard = pyperclip.paste()
-    pyperclip.copy('')
-    keyboard.send('ctrl+c')
-    
-    raw_word = get_clipboard_text_safely()
-    
-    if not raw_word.strip():
-        beep(400, 300)
-        pyperclip.copy(old_clipboard)
-        return
-        
-    keyboard.send('backspace')
-    pyperclip.copy(old_clipboard)
-    word = raw_word.strip()
-    candidates_list = get_extended_suggestions(word)
-    signal_helper.show_suggestions.emit(candidates_list, raw_word)
 
 def on_expand_shortcut():
     load_dictionaries()
@@ -433,30 +351,8 @@ if __name__ == "__main__":
         pass
 
     signal_helper = SignalHelper()
-    dialog = SuggestionDialog()
     settings_dialog = SettingsDialog()
     
-    def handle_show_suggestions(suggestions, raw_word):
-        dialog.list_widget.clear()
-        dialog.list_widget.addItems(suggestions)
-        dialog.raw_word = raw_word
-        
-        dialog.setWindowState(Qt.WindowActive)
-        dialog.show()
-        dialog.raise_()
-        dialog.activateWindow()
-        app.processEvents()
-        
-        def focus_and_select():
-            dialog.list_widget.setFocus()
-            if dialog.list_widget.count() > 0:
-                dialog.list_widget.setCurrentRow(0)
-                item = dialog.list_widget.item(0)
-                if item:
-                    item.setSelected(True)
-            
-        QTimer.singleShot(100, focus_and_select)
-        
     def handle_show_settings():
         settings_dialog.autostart_switch.setChecked(check_autostart())
         settings_dialog.setWindowState(Qt.WindowActive)
@@ -465,25 +361,15 @@ if __name__ == "__main__":
         settings_dialog.activateWindow()
         settings_dialog.autostart_switch.setFocus()
         
-    signal_helper.show_suggestions.connect(handle_show_suggestions)
     signal_helper.show_settings.connect(handle_show_settings)
     
-    dialog.setWindowOpacity(0.0)
-    dialog.list_widget.addItem("initializing")
-    dialog.show()
-    app.processEvents()
-    
-    def hide_dummy_window():
-        dialog.hide()
-        dialog.setWindowOpacity(1.0)
-        dialog.list_widget.clear()
-        handle_show_settings()
-        
-    QTimer.singleShot(500, hide_dummy_window)
+    QTimer.singleShot(500, handle_show_settings)
+    threading.Thread(target=load_spell_corrector, daemon=True).start()
 
     # Note: Wrap main hotkeys in threads to strictly prevent Windows input freezing
     keyboard.add_hotkey('alt+f7', lambda: threading.Thread(target=on_settings_hotkey, daemon=True).start())
-    keyboard.add_hotkey('alt+f8', lambda: threading.Thread(target=on_correction_hotkey, daemon=True).start())
+    keyboard.add_hotkey('alt+f8', lambda: threading.Thread(target=text_correction.run, daemon=True).start())
+    keyboard.add_hotkey('shift+alt+f8', lambda: threading.Thread(target=text_correction.copy_original, daemon=True).start())
     keyboard.add_hotkey('alt+f9', lambda: threading.Thread(target=toggle_listening, daemon=True).start())
     keyboard.add_hotkey('alt+f10', lambda: threading.Thread(target=on_expand_shortcut, daemon=True).start())
     keyboard.add_hotkey('alt+f11', lambda: threading.Thread(target=toggle_language, daemon=True).start())

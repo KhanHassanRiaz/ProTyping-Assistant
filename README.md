@@ -4,7 +4,7 @@ ProTyping Assistant is a Windows desktop typing helper that runs in the backgrou
 
 ## Features
 
-- **Word suggestions** (`Alt+F8`): Select a word and get correction/suggestion candidates using SymSpell, prefix/fuzzy matching, and your custom dictionary.
+- **Spelling correction** (`Alt+F8`): Fix the selected text, or the whole text box, offline. `Ctrl+Z` undoes it; `Shift+Alt+F8` copies the original text.
 - **Voice typing** (`Alt+F9`): Toggle dictation mode.
   - **English** (`en-US`) and **Urdu** (`ur-PK`), both online via Google Speech Recognition. An internet connection is required.
 - **Language switching** (`Alt+F11`): Switch between English and Urdu voice modes with spoken feedback.
@@ -16,12 +16,13 @@ ProTyping Assistant is a Windows desktop typing helper that runs in the backgrou
 
 - Built with **Python + PyQt5** for the UI/dialogs.
 - Uses **keyboard** hooks for global hotkeys and clipboard-based text replacement.
-- Uses **SymSpell** for spelling suggestions and **SpeechRecognition** (Google) for voice typing.
+- Uses **SymSpell** and **Double Metaphone** for spelling correction and **SpeechRecognition** (Google) for voice typing.
 - Stores user-specific state (custom dictionary, voice corrections, instructions copy, pid) under a local app data folder (e.g. `%LOCALAPPDATA%\ProTyping Assistant`).
 
 ## Project structure
 
 - `main.py` — main application logic (hotkeys, suggestions, voice typing, settings).
+- `spelling.py`, `correction.py` — the spelling corrector and how it reads and replaces text.
 - `voice.py` — voice typing (microphone, recognition, pasting).
 - `sounds.py` — the beeps.
 - `tests/` — run with `python -m unittest discover tests`.
@@ -43,6 +44,8 @@ Typical dependencies include:
 - pyttsx3
 - SpeechRecognition
 - symspellpy
+- metaphone
+- jellyfish
 
 (Install according to your environment; some packages like `pyaudio` and global `keyboard` hooks may require Windows-specific setup.)
 
