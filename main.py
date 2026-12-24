@@ -5,20 +5,17 @@ import tempfile
 import keyboard
 import pyperclip
 import os
-import winsound
-import pyaudio
-import json
 import pyttsx3
 import winreg
 import shutil
 import difflib
-import speech_recognition as sr
-from vosk import Model, KaldiRecognizer, SetLogLevel
 from PyQt5.QtWidgets import QApplication, QListWidget, QDialog, QVBoxLayout, QCheckBox, QPushButton, QMessageBox
 from PyQt5.QtCore import pyqtSignal, QObject, Qt, QTimer
 from PyQt5.QtNetwork import QLocalServer, QLocalSocket
 import symspellpy
 from symspellpy import SymSpell, Verbosity
+from voice import VoiceSession, paste_via_clipboard
+from sounds import beep
 
 def get_resource_path(relative_path):
     try:
@@ -40,8 +37,6 @@ def play_welcome_message():
 
 threading.Thread(target=play_welcome_message, daemon=True).start()
 
-SetLogLevel(-1)
-
 # Initialize SymSpell
 sym_spell = SymSpell(max_dictionary_edit_distance=2, prefix_length=7)
 
@@ -61,6 +56,7 @@ is_urdu = False
 last_lang_toggle_time = 0
 last_exit_time = 0
 last_listen_time = 0
+voice_session = None
 
 def get_state_folder():
     preferred_root = os.environ.get("LOCALAPPDATA")
@@ -91,8 +87,7 @@ if not os.path.exists(custom_dict_path):
 voice_corrections_path = os.path.join(documents_folder, "voice_corrections.txt")
 if not os.path.exists(voice_corrections_path):
     with open(voice_corrections_path, "w", encoding="utf-8") as f:
-        f.write("i know: hello\n")
-        f.write("the and: friend\n")
+        pass
 
 instructions_dest_path = os.path.join(documents_folder, "instructions.txt")
 if not os.path.exists(instructions_dest_path):
@@ -136,183 +131,55 @@ def load_dictionaries():
 
 load_dictionaries()
 
-model_path = get_resource_path("model")
-try:
-    vosk_model = Model(model_path)
-except Exception:
-    vosk_model = None
+def is_listening():
+    return voice_session is not None and not voice_session.stopped.is_set()
 
-is_listening = False
-
-def paste_via_clipboard(text_to_paste):
-    try:
-        try:
-            old_clip = pyperclip.paste()
-        except Exception:
-            old_clip = ""
-        pyperclip.copy(text_to_paste)
-        keyboard.send('ctrl+v')
-        time.sleep(0.05)
-        pyperclip.copy(old_clip)
-    except Exception:
-        pass
-
-# NEW: Smart Voice Filter Logic
-def apply_voice_filter(text):
-    if not text:
-        return ""
-        
-    text_lower = text.lower()
-    
-    # 1. Exact Phrase Check (from voice_corrections.txt)
-    if text_lower in voice_fixes_map:
-        return voice_fixes_map[text_lower].capitalize()
-        
-    # 2. Word by word check & Spell correction
-    words = text_lower.split()
-    corrected_words = []
-    
-    for w in words:
-        if w in voice_fixes_map:
-            corrected_words.append(voice_fixes_map[w])
-        # If word is completely unknown to symspell (gibberish like repration), try fixing it
-        elif len(w) > 3 and not sym_spell.words.get(w):
-            suggestions = sym_spell.lookup(w, Verbosity.TOP, max_edit_distance=2)
-            if suggestions:
-                corrected_words.append(suggestions[0].term)
-            else:
-                corrected_words.append(w)
-        else:
-            corrected_words.append(w)
-            
-    final_text = " ".join(corrected_words)
-    return final_text.capitalize()
-
-def offline_english_listen_loop():
-    global is_listening
-    if vosk_model is None:
-        winsound.Beep(400, 500)
-        is_listening = False
-        return
-    p = pyaudio.PyAudio()
-    stream = p.open(format=pyaudio.paInt16, channels=1, rate=16000, input=True, frames_per_buffer=8000)
-    stream.start_stream()
-    rec = KaldiRecognizer(vosk_model, 16000)
-    
-    last_active_time = time.time()
-
-    while is_listening and not is_urdu:
-        try:
-            data = stream.read(4000, exception_on_overflow=False)
-            if rec.AcceptWaveform(data):
-                res = json.loads(rec.Result())
-                text = res.get("text", "")
-                if text:
-                    text = apply_voice_filter(text) # Applied Voice Filter Here
-                    paste_via_clipboard(text + " ")
-                last_active_time = time.time()
-            else:
-                res = json.loads(rec.PartialResult())
-                if res.get("partial", ""):
-                    last_active_time = time.time()
-            
-            if time.time() - last_active_time > 3.5:
-                if is_listening:
-                    is_listening = False
-                    winsound.Beep(500, 200)
-                break
-        except Exception:
-            pass
-            
-    try:
-        res = json.loads(rec.FinalResult())
-        text = res.get("text", "")
-        if text:
-            text = apply_voice_filter(text) # Applied Voice Filter Here
-            paste_via_clipboard(text + " ")
-    except Exception:
-        pass
-        
-    stream.stop_stream()
-    stream.close()
-    p.terminate()
-
-def online_urdu_listen_loop():
-    global is_listening
-    recognizer = sr.Recognizer()
-    recognizer.pause_threshold = 0.8
-    
-    with sr.Microphone() as source:
-        try:
-            recognizer.adjust_for_ambient_noise(source, duration=0.5)
-        except Exception:
-            pass
-            
-        while is_listening and is_urdu:
-            try:
-                audio = recognizer.listen(source, timeout=3.5, phrase_time_limit=15)
-                if not is_listening:
-                    break
-                text = recognizer.recognize_google(audio, language="ur-PK")
-                if text:
-                    paste_via_clipboard(text + " ")
-            except sr.WaitTimeoutError:
-                if is_listening:
-                    is_listening = False
-                    winsound.Beep(500, 200)
-                break
-            except Exception:
-                pass
-
-def listen_loop():
-    if is_urdu:
-        online_urdu_listen_loop()
-    else:
-        offline_english_listen_loop()
+def start_listening():
+    global voice_session
+    voice_session = VoiceSession(
+        "ur-PK" if is_urdu else "en-US",
+        paste=paste_via_clipboard,
+        speak=speak_text,
+        beep=beep,
+        get_fixes=lambda: voice_fixes_map,
+    )
+    threading.Thread(target=voice_session.run, daemon=True).start()
 
 def toggle_listening():
-    global is_listening, last_listen_time
+    global last_listen_time
     if keyboard.is_pressed('down'):
         return
     current_time = time.time()
     if current_time - last_listen_time < 0.5:
         return
     last_listen_time = current_time
-    
-    if not is_listening:
-        is_listening = True
-        winsound.Beep(1000, 200)
-        # Starting loop in thread prevents hooking issues
-        threading.Thread(target=listen_loop, daemon=True).start()
+
+    if is_listening():
+        voice_session.stop()
+        beep(500, 200)
     else:
-        is_listening = False
-        winsound.Beep(500, 200)
+        start_listening()
 
 def toggle_language():
-    global is_urdu, is_listening, last_lang_toggle_time
+    global is_urdu, last_lang_toggle_time
     if keyboard.is_pressed('left'):
         return
     current_time = time.time()
     if current_time - last_lang_toggle_time < 0.5:
         return
     last_lang_toggle_time = current_time
-    
-    was_listening = is_listening
-    if is_listening:
-        is_listening = False
-        time.sleep(0.4)
-        
-    is_urdu = not is_urdu
-    
-    if is_urdu:
-        threading.Thread(target=speak_text, args=("Switched to Urdu",), daemon=True).start()
-    else:
-        threading.Thread(target=speak_text, args=("Switched to English",), daemon=True).start()
-        
+
+    was_listening = is_listening()
     if was_listening:
-        is_listening = True
-        winsound.Beep(1000, 200)
-        threading.Thread(target=listen_loop, daemon=True).start()
+        voice_session.stop()
+
+    is_urdu = not is_urdu
+
+    # Speak before reopening the microphone, so the announcement is not typed.
+    speak_text("Switched to Urdu" if is_urdu else "Switched to English")
+
+    if was_listening:
+        start_listening()
 
 class SignalHelper(QObject):
     show_suggestions = pyqtSignal(list, str)
@@ -421,7 +288,7 @@ def on_correction_hotkey():
     raw_word = get_clipboard_text_safely()
     
     if not raw_word.strip():
-        winsound.Beep(400, 300)
+        beep(400, 300)
         pyperclip.copy(old_clipboard)
         return
         
@@ -442,7 +309,7 @@ def on_expand_shortcut():
     raw_word = get_clipboard_text_safely()
     
     if not raw_word.strip():
-        winsound.Beep(400, 300)
+        beep(400, 300)
         pyperclip.copy(old_clipboard)
         return
         
@@ -458,7 +325,7 @@ def on_expand_shortcut():
         final_text = leading_space + expanded_text + trailing_space
         threading.Thread(target=paste_text, args=(final_text,), daemon=True).start()
     else:
-        winsound.Beep(400, 300)
+        beep(400, 300)
         pyperclip.copy(old_clipboard)
 
 def quit_program():

@@ -2,7 +2,7 @@ ENGLISH INSTRUCTIONS
 
 INTRODUCTION
 If you struggle with spelling or want fast and accurate English typing, ProTyping Assistant is the perfect solution for you. 
-This tool runs silently in the background and helps you type faster using smart suggestions, offline voice typing, and custom shortcuts.
+This tool runs silently in the background and helps you type faster using smart suggestions, voice typing, and custom shortcuts.
 
 GETTING STARTED
 After installing the ProTyping Assistant, it will automatically run in the background. A Settings window will appear where you can enable the assistant, set it to start with Windows, and find the instructions.
@@ -21,7 +21,7 @@ Your focus will automatically return to your editor, and the correct word will r
 2. Voice Typing (Alt + F9)
 Press Alt + F9 to activate voice typing. You will hear a high-pitch beep indicating it is ready to listen.
 
-Start speaking in English to see incredibly fast and accurate offline typing. When you are done speaking, press Alt + F9 again.
+Start speaking in English or Urdu. Voice typing needs an internet connection. When you are done speaking, press Alt + F9 again.
 
 You will hear a low-pitch beep confirming that voice typing has stopped.
 
@@ -53,7 +53,7 @@ Happy Typing!
 ROMAN URDU INSTRUCTIONS
 
 INTRODUCTION
-Agar aap ki spelling weak hai ya aap fast aur accurate English typing karna chahtay hain, toh ProTyping Assistant aap k liye aik behtareen solution hai. Yeh tool background main chup kar chalta hai aur smart suggestions, offline voice typing, aur custom shortcuts k zariye aap ki typing speed barhata hai.
+Agar aap ki spelling weak hai ya aap fast aur accurate English typing karna chahtay hain, toh ProTyping Assistant aap k liye aik behtareen solution hai. Yeh tool background main chup kar chalta hai aur smart suggestions, voice typing, aur custom shortcuts k zariye aap ki typing speed barhata hai.
 
 GETTING STARTED
 ProTyping Assistant install karnay k baad, yeh automatically background main chalna shuru ho jayega. Screen par aik Settings dialog open hoga jahan say aap autostart on kar saktay hain, program ko enable kar saktay hain aur instructions access kar saktay hain.
@@ -72,7 +72,7 @@ Aap ka focus automatically wapas aap k editor main aa jayega aur ghalat word ki 
 2. Voice Typing (Alt + F9)
 Voice typing start karnay k liye Alt + F9 press karain. Aap ko aik high pitch beep sunai degi jis ka matlab hai k mic on ho gaya hai.
 
-Ab aap English main bolna start karain taakay fast aur accurate offline typing ho sakay. Jab aap bol chukain, toh dobara Alt + F9 press karain.
+Ab aap English ya Urdu main bolna start karain. Voice typing k liye internet zaroori hai. Jab aap bol chukain, toh dobara Alt + F9 press karain.
 
 Aik low pitch beep aayegi jo confirm karegi k voice typing stop ho gayi hai.
 
