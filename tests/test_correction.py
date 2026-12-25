@@ -42,6 +42,7 @@ class CorrectionTest(unittest.TestCase):
     def make(self, app, correct=lambda text: text.replace("teh", "the")):
         for target, name, value in (
             (correction.keyboard, "send", app.send),
+            (correction, "_press_right", lambda: app.send("right")),
             (correction.keyboard, "release", lambda key: None),
             (correction.pyperclip, "copy", lambda value: setattr(app, "clipboard", value)),
             (correction.pyperclip, "paste", lambda: app.clipboard),
@@ -216,6 +217,14 @@ class CorrectionTest(unittest.TestCase):
         tool.copy_original()
         self.assertEqual(app.clipboard, "teh end")
         self.assertEqual(self.spoken[-1], "Original text copied")
+
+
+class ArrowKeyTest(unittest.TestCase):
+    def test_right_is_the_real_arrow_key_even_with_num_lock_on(self):
+        # keyboard.send("right") is the numeric keypad key, which leaves text selected.
+        with mock.patch.object(correction.ctypes.windll.user32, "keybd_event") as event:
+            correction._press_right()
+        self.assertEqual([(c.args[0], c.args[2]) for c in event.call_args_list], [(0x27, 1), (0x27, 3)])
 
 
 if __name__ == "__main__":

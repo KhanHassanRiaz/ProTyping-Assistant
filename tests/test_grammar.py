@@ -15,7 +15,12 @@ def match(line, wrong, right, issue="grammar", rule="SOME_RULE", category="GRAMM
 
 def fix(text, *rules, protected=frozenset()):
     """rules are (wrong, right) or (wrong, right, {match fields})."""
+    lines = text.splitlines()
+
     def check(line):
+        # Like the engine, nothing more to report once a line has been corrected.
+        if line not in lines:
+            return []
         return [match(line, r[0], r[1], **(r[2] if len(r) > 2 else {})) for r in rules if r[0] in line]
 
     return grammar.apply_corrections(text, check, protected)
@@ -25,6 +30,27 @@ class GrammarTest(unittest.TestCase):
     def test_all_matches_are_applied_with_the_first_replacement(self):
         self.assertEqual(fix("he go to school 🙂 yesterday", ("go", "went"), ("school", "the school")),
                          "he went to the school 🙂 yesterday")
+
+    def test_a_line_is_checked_again_until_nothing_changes(self):
+        steps = {"he dont know": ("dont", "don't"), "he don't know": ("don't", "doesn't")}
+
+        def check(line):
+            return [match(line, *steps[line])] if line in steps else []
+
+        self.assertEqual(grammar.apply_corrections("he dont know", check, set()), "he doesn't know")
+
+    def test_suggestions_that_keep_flipping_stop(self):
+        calls = []
+
+        def check(line):
+            calls.append(line)
+            return [match(line, *(("a", "an") if line == "a apple" else ("an", "a")))]
+
+        grammar.apply_corrections("a apple", check, set())
+        self.assertLessEqual(len(calls), grammar.MAX_PASSES)
+
+    def test_one_letter_chat_words_are_left_alone(self):
+        self.assertEqual(fix("u r great", ("u r", "you are")), "u r great")
 
     def test_overlapping_matches_keep_the_first(self):
         self.assertEqual(fix("he go home", ("he go", "he goes"), ("go", "went")), "he goes home")

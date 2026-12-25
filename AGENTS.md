@@ -22,11 +22,6 @@ A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard
 - Voice typing: English and Urdu are both online (Google). Alt+F11 switches the language.
 - Alt+F7 (Settings) already exists.
 
-## Still open
-
-- The brief gives Alt+F10 to Tone polish and Alt+F11 to the custom dictionary, but the app uses them
-  for short-code expansion and language switching. Decide before Phase 3.
-
 ## Decisions (Phase 1)
 
 - A line with any known Roman Urdu word is not corrected.
@@ -53,6 +48,12 @@ A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard
 - `language-tool-python` is not used: it retried endlessly on slow or proxied PCs, opened a console
   window and could leave Java running. `grammar.py` starts the server and calls its local API itself.
 - Nothing stays selected while text is checked; it is compared again before pasting.
+
+- Each line is checked up to three times, because one fix can reveal another.
+- Tone polish is not being built for now. Alt+F10 and Alt+F11 keep their current jobs.
+- The custom dictionary stays a text file edited in Notepad.
+- Arrow keys are sent with `keybd_event`: `keyboard.send("right")` is the keypad key and leaves text
+  selected when Num Lock is on.
 
 ## Tests
 

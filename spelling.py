@@ -11,7 +11,7 @@ SHORTHAND = frozenset("""
 plz pls thx tnx ty btw brb lol omg idk imo asap msg pic vid info bro sis dm
 gud gn gm ok okay hmm hmmm ya yah yep nope gonna wanna gotta kinda lemme
 goin nite tonite cya thru coz cuz enuf
-abt idc tbh lmao rofl srsly wtf ppl hru sry hii ttyl smh ngl fyi irl jk np ofc tmrw
+u r ur abt idc tbh lmao rofl srsly wtf ppl hru sry hii ttyl smh ngl fyi irl jk np ofc tmrw
 """.split())
 
 # Newer words the frequency dictionary does not have, and contractions typed
@@ -49,6 +49,23 @@ DISTANT_EXTRA_LETTERS = 2
 ACRONYM_MAX_LENGTH = 5
 USER_WORD_COUNT = 999_999
 CLEAR_WINNER_RATIO = 10
+
+
+def read_entries(path):
+    """The non-empty lines of a file the user edits in Notepad, in any encoding it saves."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except FileNotFoundError:
+        return []
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = data.decode("utf-16", errors="replace")
+    else:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("mbcs", errors="replace")  # Notepad's "ANSI"
+    return [line.strip() for line in text.splitlines() if line.strip()]
 
 
 def protected_words(custom_map, extra_lines=()):

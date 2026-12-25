@@ -29,6 +29,12 @@ class NotReady(Exception):
     """The corrector has not finished loading."""
 
 
+def _press_right():
+    """Drop a selection. keyboard.send("right") is the keypad key, which does not."""
+    for flags in (1, 3):  # extended key: down, then up
+        ctypes.windll.user32.keybd_event(0x27, 0x4D, flags, 0)
+
+
 def _copy_selection():
     """Return the selected text, or "" when nothing is selected."""
     pyperclip.copy("")
@@ -77,7 +83,7 @@ class TextCorrection:
             selected = bool(text)
             if not selected:
                 text = self._select_all()
-                keyboard.send("right")  # nothing stays selected while we work
+                _press_right()  # nothing stays selected while we work
             if not text.strip():
                 return "No text found"
             if len(text) > MAX_LENGTH:
@@ -91,7 +97,7 @@ class TextCorrection:
             current = _copy_selection() if selected else self._select_all()
             if current != text:
                 if not selected:
-                    keyboard.send("right")
+                    _press_right()
                 return "Text changed, nothing replaced"
             self.original = text
             pyperclip.copy(clipboard)  # paste_via_clipboard puts this back afterwards

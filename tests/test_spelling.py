@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 import unittest
 
 import symspellpy
@@ -94,6 +95,25 @@ class SpellingTest(unittest.TestCase):
     def test_protected_words_come_from_keys_values_and_plain_lines(self):
         words = spelling.protected_words({"pqs": "ProQuiz Simulator"}, ["Khan Devs"])
         self.assertEqual(words, {"pqs", "proquiz", "simulator", "khan", "devs"})
+
+
+class DictionaryFileTest(unittest.TestCase):
+    """The user edits these files in Notepad, which can save in several encodings."""
+
+    def read(self, data):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "custom_dictionary.txt")
+            with open(path, "wb") as f:
+                f.write(data)
+            return spelling.read_entries(path)
+
+    def test_every_notepad_encoding_gives_the_same_words(self):
+        text = "pqs: ProQuiz Simulator\r\n\r\n  Shazia  \r\n"
+        for encoding in ("utf-8", "utf-8-sig", "utf-16", "mbcs"):
+            self.assertEqual(self.read(text.encode(encoding)), ["pqs: ProQuiz Simulator", "Shazia"], encoding)
+
+    def test_a_missing_file_has_no_words(self):
+        self.assertEqual(spelling.read_entries("no-such-file.txt"), [])
 
 
 if __name__ == "__main__":

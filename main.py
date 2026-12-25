@@ -20,7 +20,7 @@ from correction import TextCorrection, NotReady
 from engine import Engine
 from grammar import GrammarServer
 from ui import ChoiceDialog, EngineSetup
-from spelling import SpellCorrector, add_user_word, protected_words
+from spelling import SpellCorrector, add_user_word, protected_words, read_entries
 
 def get_resource_path(relative_path):
     try:
@@ -112,28 +112,22 @@ def load_dictionaries():
     voice_fixes_map = {}
     
     # Load typing dict
-    if os.path.exists(custom_dict_path):
-        with open(custom_dict_path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if ":" in line:
-                    key, val = line.split(":", 1)
-                    key = key.strip().lower()
-                    val = val.strip()
-                    custom_map[key] = val
-                    add_user_word(sym_spell, val.lower())
-                elif line:
-                    custom_lines.append(line)
-                    add_user_word(sym_spell, line.lower())
-                    
+    for line in read_entries(custom_dict_path):
+        if ":" in line:
+            key, val = line.split(":", 1)
+            key = key.strip().lower()
+            val = val.strip()
+            custom_map[key] = val
+            add_user_word(sym_spell, val.lower())
+        else:
+            custom_lines.append(line)
+            add_user_word(sym_spell, line.lower())
+
     # Load voice fixes
-    if os.path.exists(voice_corrections_path):
-        with open(voice_corrections_path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if ":" in line:
-                    bad_phrase, good_phrase = line.split(":", 1)
-                    voice_fixes_map[bad_phrase.strip().lower()] = good_phrase.strip()
+    for line in read_entries(voice_corrections_path):
+        if ":" in line:
+            bad_phrase, good_phrase = line.split(":", 1)
+            voice_fixes_map[bad_phrase.strip().lower()] = good_phrase.strip()
 
 load_dictionaries()
 

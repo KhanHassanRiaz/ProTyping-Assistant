@@ -21,6 +21,7 @@ from spelling import ACRONYM_MAX_LENGTH, NOT_MISSPELLINGS, ROMAN_URDU, SHORTHAND
 SKIPPED_CATEGORIES = frozenset({"STYLE", "REDUNDANCY", "PLAIN_ENGLISH"})
 SKIPPED_RULES = frozenset({"EN_QUOTES", "ELLIPSIS", "DASH_RULE", "ARROWS"})
 MAX_RESPELL_DISTANCE = 2
+MAX_PASSES = 3  # fixing one mistake can reveal another
 
 START_TIMEOUT = 90  # a cold start on a slow PC
 CHECK_TIMEOUT = 60
@@ -103,6 +104,15 @@ def _is_wanted(match, line, protected):
 
 
 def _correct_line(line, check, protected):
+    for _ in range(MAX_PASSES):
+        fixed = _correct_once(line, check, protected)
+        if fixed == line:
+            break
+        line = fixed
+    return line
+
+
+def _correct_once(line, check, protected):
     result, done = [], 0
     for match in sorted(check(line), key=lambda m: m.offset):
         if match.offset < done or not _is_wanted(match, line, protected):
