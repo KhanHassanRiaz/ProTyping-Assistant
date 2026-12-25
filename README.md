@@ -4,7 +4,7 @@ ProTyping Assistant is a Windows desktop typing helper that runs in the backgrou
 
 ## Features
 
-- **Spelling correction** (`Alt+F8`): Fix the selected text, or the whole text box, offline. `Ctrl+Z` undoes it; `Shift+Alt+F8` copies the original text.
+- **Text correction** (`Alt+F8`): Choose spelling only, or spelling and grammar, for the selected text or the whole text box. Offline; grammar needs a one-time download of about 300 MB. `Ctrl+Z` undoes it; `Shift+Alt+F8` copies the original text.
 - **Voice typing** (`Alt+F9`): Toggle dictation mode.
   - **English** (`en-US`) and **Urdu** (`ur-PK`), both online via Google Speech Recognition. An internet connection is required.
 - **Language switching** (`Alt+F11`): Switch between English and Urdu voice modes with spoken feedback.
@@ -22,6 +22,7 @@ ProTyping Assistant is a Windows desktop typing helper that runs in the backgrou
 ## Project structure
 
 - `main.py` — main application logic (hotkeys, suggestions, voice typing, settings).
+- `engine.py`, `grammar.py`, `ui.py` — the grammar download, LanguageTool and the Alt+F8 menu.
 - `spelling.py`, `correction.py` — the spelling corrector and how it reads and replaces text.
 - `voice.py` — voice typing (microphone, recognition, pasting).
 - `sounds.py` — the beeps.

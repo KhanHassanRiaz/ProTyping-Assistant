@@ -40,6 +40,20 @@ A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard
 - Text over 10,000 characters is refused.
 - The app cannot tell whether the cursor is in a text box. It pastes only when something changed.
 
+## Decisions (Phase 2)
+
+- Alt+F8 opens a two-item menu: spelling only, or spelling and grammar. Keys 1 and 2 also choose.
+- Grammar runs the spelling layer first. Lines with Roman Urdu are not sent to LanguageTool.
+- Style, redundancy and typographic suggestions are ignored; names and acronyms are not respelled.
+- Engine: LanguageTool 6.8 and Azul Zulu 17 JRE, pinned with SHA-256, under the app data folder.
+  (api.adoptium.net was offline for a security incident, so Temurin was not used.)
+- The download is offered once at first start and again when grammar is chosen without it.
+- Nothing is pasted if the user switched windows while the text was being checked.
+- The Java server is tied to the app with a Windows job object, so it never outlives it.
+- `language-tool-python` is not used: it retried endlessly on slow or proxied PCs, opened a console
+  window and could leave Java running. `grammar.py` starts the server and calls its local API itself.
+- Nothing stays selected while text is checked; it is compared again before pasting.
+
 ## Tests
 
 `python -m unittest discover tests`

@@ -7,6 +7,7 @@ import pyperclip
 import os
 import pyttsx3
 import winreg
+import ctypes
 import shutil
 from PyQt5.QtWidgets import QApplication, QDialog, QVBoxLayout, QCheckBox, QPushButton, QMessageBox
 from PyQt5.QtCore import pyqtSignal, QObject, Qt, QTimer
@@ -16,6 +17,9 @@ from symspellpy import SymSpell
 from voice import VoiceSession, paste_via_clipboard
 from sounds import beep
 from correction import TextCorrection, NotReady
+from engine import Engine
+from grammar import GrammarServer
+from ui import ChoiceDialog, EngineSetup
 from spelling import SpellCorrector, add_user_word, protected_words
 
 def get_resource_path(relative_path):
@@ -144,6 +148,23 @@ def correct_text(text):
     return spell_corrector.correct(text, protected_words(custom_map, custom_lines))
 
 text_correction = TextCorrection(correct_text, speak=speak_text, beep=beep)
+grammar_engine = Engine(os.path.join(documents_folder, "engine"))
+grammar_server = GrammarServer(grammar_engine)
+
+def correct_grammar(text):
+    speak_text("Checking")
+    spelled = correct_text(text)
+    return grammar_server.correct(spelled, protected_words(custom_map, custom_lines))
+
+def start_grammar_server():
+    try:
+        grammar_server.start()
+    except Exception:
+        pass  # it is tried again, and reported, when the user asks for grammar
+
+def start_grammar_server_in_background():
+    if grammar_engine.is_ready():
+        threading.Thread(target=start_grammar_server, daemon=True).start()
 
 def is_listening():
     return voice_session is not None and not voice_session.stopped.is_set()
@@ -197,6 +218,7 @@ def toggle_language():
 
 class SignalHelper(QObject):
     show_settings = pyqtSignal()
+    show_choices = pyqtSignal(object)
 
 def paste_text(text_to_paste):
     time.sleep(0.15)
@@ -253,6 +275,7 @@ def quit_program():
         return
     last_exit_time = current_time
     speak_text("exit")
+    grammar_server.close()
     time.sleep(0.5)
     os._exit(0)
 
@@ -323,6 +346,12 @@ class SettingsDialog(QDialog):
         set_autostart(self.autostart_switch.isChecked())
         self.hide()
 
+def show_correction_menu():
+    # Read the window now: once the menu opens it is no longer the active one.
+    target = ctypes.windll.user32.GetForegroundWindow()
+    keyboard.release('alt')
+    signal_helper.show_choices.emit(target)
+
 def on_settings_hotkey():
     signal_helper.show_settings.emit()
 
@@ -352,6 +381,28 @@ if __name__ == "__main__":
 
     signal_helper = SignalHelper()
     settings_dialog = SettingsDialog()
+    engine_setup = EngineSetup(grammar_engine, speak_text, start_grammar_server_in_background)
+
+    def on_choice(choice):
+        if choice == "grammar" and not grammar_engine.is_ready():
+            engine_setup.offer()
+            return
+        correct = correct_grammar if choice == "grammar" else correct_text
+        threading.Thread(target=text_correction.run, args=(correct,), daemon=True).start()
+
+    choice_dialog = ChoiceDialog(on_choice)
+    signal_helper.show_choices.connect(choice_dialog.open_for)
+
+    def offer_download_on_first_run():
+        asked = os.path.join(documents_folder, "grammar_download_offered")
+        if grammar_engine.is_ready() or os.path.exists(asked):
+            return
+        if settings_dialog.isVisible():  # do not take focus from the Settings window
+            QTimer.singleShot(1000, offer_download_on_first_run)
+            return
+        with open(asked, "w", encoding="utf-8"):
+            pass
+        engine_setup.offer()
     
     def handle_show_settings():
         settings_dialog.autostart_switch.setChecked(check_autostart())
@@ -364,11 +415,13 @@ if __name__ == "__main__":
     signal_helper.show_settings.connect(handle_show_settings)
     
     QTimer.singleShot(500, handle_show_settings)
+    QTimer.singleShot(3000, offer_download_on_first_run)
+    start_grammar_server_in_background()
     threading.Thread(target=load_spell_corrector, daemon=True).start()
 
     # Note: Wrap main hotkeys in threads to strictly prevent Windows input freezing
     keyboard.add_hotkey('alt+f7', lambda: threading.Thread(target=on_settings_hotkey, daemon=True).start())
-    keyboard.add_hotkey('alt+f8', lambda: threading.Thread(target=text_correction.run, daemon=True).start())
+    keyboard.add_hotkey('alt+f8', show_correction_menu)
     keyboard.add_hotkey('shift+alt+f8', lambda: threading.Thread(target=text_correction.copy_original, daemon=True).start())
     keyboard.add_hotkey('alt+f9', lambda: threading.Thread(target=toggle_listening, daemon=True).start())
     keyboard.add_hotkey('alt+f10', lambda: threading.Thread(target=on_expand_shortcut, daemon=True).start())

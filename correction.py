@@ -15,9 +15,13 @@ NO_TEXT_WINDOWS = frozenset({"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLAS
                              "CabinetWClass", "Progman", "WorkerW"})
 
 
+def _window_handle():
+    return ctypes.windll.user32.GetForegroundWindow()
+
+
 def _window_class():
     name = ctypes.create_unicode_buffer(256)
-    ctypes.windll.user32.GetClassNameW(ctypes.windll.user32.GetForegroundWindow(), name, len(name))
+    ctypes.windll.user32.GetClassNameW(_window_handle(), name, len(name))
     return name.value
 
 
@@ -45,12 +49,12 @@ class TextCorrection:
         self.original = None
         self._busy = threading.Lock()
 
-    def run(self):
+    def run(self, correct=None):
         if not self._busy.acquire(blocking=False):
             return
         try:
             with paste_lock:  # dictation waits until the text is back
-                message = self._run()
+                message = self._run(correct or self.correct)
         except NotReady:
             message = "Still loading, try again"
         except Exception:
@@ -61,35 +65,44 @@ class TextCorrection:
             self.beep(1000, 100)
         self.speak(message)
 
-    def _run(self):
+    def _run(self, correct):
         time.sleep(0.3)  # let the user's fingers leave the hotkey
         keyboard.release("alt")
         if _window_class() in NO_TEXT_WINDOWS:
             return "This is not a text box"
         clipboard = pyperclip.paste()
-        select_all_pending = False
+        window = _window_handle()
         try:
             text = _copy_selection()
             selected = bool(text)
             if not selected:
-                keyboard.send("ctrl+a")
-                select_all_pending = True
-                text = _copy_selection()
+                text = self._select_all()
+                keyboard.send("right")  # nothing stays selected while we work
             if not text.strip():
                 return "No text found"
-            too_long = len(text) > MAX_LENGTH
-            fixed = text if too_long else self.correct(text)
+            if len(text) > MAX_LENGTH:
+                return "Text is too long"
+            fixed = correct(text)
             if fixed == text:
-                return "Text is too long" if too_long else "No corrections needed"
+                return "No corrections needed"
+            if _window_handle() != window:
+                return "Window changed, nothing replaced"
+            # The user may have typed or clicked while the text was being checked.
+            current = _copy_selection() if selected else self._select_all()
+            if current != text:
+                if not selected:
+                    keyboard.send("right")
+                return "Text changed, nothing replaced"
             self.original = text
             pyperclip.copy(clipboard)  # paste_via_clipboard puts this back afterwards
             paste_via_clipboard(fixed)
-            select_all_pending = False
             return "Selection corrected" if selected else "Text corrected"
         finally:
-            if select_all_pending:
-                keyboard.send("right")  # so that typing does not replace everything
             pyperclip.copy(clipboard)
+
+    def _select_all(self):
+        keyboard.send("ctrl+a")
+        return _copy_selection()
 
     def copy_original(self):
         if self.original is None:

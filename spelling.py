@@ -32,6 +32,7 @@ jao ka kab kaha kahan kaisay kaise kal karain karein karna karo karun karoon kar
 khana ki kia kitna kitnay kitne kiya ko koi kuch kya kyun laykin lekin liya liye mainay
 mashallah mera meri milte mubarak mujhe nahi nahin ne paas paani pehlay pehle phir raha
 rahay rahe rahi sab sahi salam saath se shukriya sirf tha thay theek thi tum tumhara
+jaana jana kidher kidhar mjhe nai pta krna pary parhna
 waghera walaikum wala wali woh wohi yaar yahan yeh zaroor zyada
 """.split())
 
@@ -77,7 +78,7 @@ def _closeness(a, b):
     return 1 - jellyfish.damerau_levenshtein_distance(a, b) / max(len(a), len(b))
 
 
-def _looks_roman_urdu(line):
+def looks_roman_urdu(line):
     words = re.findall(r"[a-z]+", line.lower())
     hits = sum(word in ROMAN_URDU for word in words)
     return hits > 0  # these are not English words, so one is evidence enough
@@ -93,7 +94,7 @@ class SpellCorrector:
                     self.index.setdefault(key, []).append(word)
 
     def correct(self, text, protected):
-        return "".join(line if _looks_roman_urdu(line) else self._correct_line(line, protected)
+        return "".join(line if looks_roman_urdu(line) else self._correct_line(line, protected)
                        for line in text.splitlines(keepends=True))
 
     def _correct_line(self, line, protected):

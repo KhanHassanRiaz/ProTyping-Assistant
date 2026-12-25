@@ -18,6 +18,7 @@ class FakeApp:
         self.selection = selection
         self.clipboard = "user clipboard"
         self.keys = []
+        self.window = 1
 
     def send(self, key):
         self.keys.append(key)
@@ -47,6 +48,7 @@ class CorrectionTest(unittest.TestCase):
             (correction.time, "sleep", lambda seconds: None),
             (correction, "paste_via_clipboard", app.paste),
             (correction, "_window_class", lambda: "Notepad"),
+            (correction, "_window_handle", lambda: app.window),
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -145,6 +147,52 @@ class CorrectionTest(unittest.TestCase):
 
         self.make(FakeApp("teh"), correct).run()
         self.assertEqual(free, [False])
+
+    def test_nothing_is_pasted_if_the_user_moved_to_another_window(self):
+        app = FakeApp("teh", selection="teh")
+
+        def slow(text):
+            app.window = 2
+            return "the"
+
+        self.make(app, slow).run()
+        self.assertEqual(app.text, "teh")
+        self.assertEqual(self.spoken, ["Window changed, nothing replaced"])
+        self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_the_correction_can_be_chosen_per_run(self):
+        app = FakeApp("teh", selection="teh")
+        self.make(app).run(lambda text: "other")
+        self.assertEqual(app.text, "other")
+
+    def test_text_is_not_left_selected_while_it_is_checked(self):
+        app = FakeApp("teh")
+        seen = []
+        self.make(app, lambda text: seen.append(app.selection) or "the").run()
+        self.assertEqual(seen, [""])
+        self.assertEqual(app.text, "the")
+
+    def test_nothing_is_pasted_if_the_text_changed_during_the_check(self):
+        app = FakeApp("teh")
+
+        def user_types(text):
+            app.text = "teh and more"
+            return "the"
+
+        self.make(app, user_types).run()
+        self.assertEqual(app.text, "teh and more")
+        self.assertEqual(self.spoken, ["Text changed, nothing replaced"])
+        self.assertEqual(app.selection, "")
+
+    def test_nothing_is_pasted_if_the_selection_was_dropped(self):
+        app = FakeApp("teh end", selection="teh")
+
+        def user_clicks(text):
+            app.selection = ""
+            return "the"
+
+        self.make(app, user_clicks).run()
+        self.assertEqual(app.text, "teh end")
 
     def test_second_press_while_running_is_ignored(self):
         app = FakeApp("teh")
