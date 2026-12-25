@@ -18,6 +18,7 @@ u r ur abt idc tbh lmao rofl srsly wtf ppl hru sry hii ttyl smh ngl fyi irl jk n
 # without the apostrophe (grammar, so Layer 2's job).
 NOT_MISSPELLINGS = frozenset("""
 selfie emoji wifi whatsapp youtube facebook instagram gmail google online offline
+namaz roza zakat hajj umrah dua quran ramzan iftar sehri jumma azaan biryani roti daal
 dont cant wont isnt didnt doesnt im ive youre thats
 wasnt werent arent hasnt havent hadnt couldnt shouldnt wouldnt youll theyll youve theyre
 hes shes whats heres theres lets aint

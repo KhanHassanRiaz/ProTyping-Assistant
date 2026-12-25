@@ -14,7 +14,7 @@ HOW TO USE THE FEATURES
 1. Spelling Correction (Alt + F8)
 Select some text to fix only that part, or select nothing to fix the whole text box, then press Alt + F8. A small menu opens: press 1 to fix spelling only, or 2 to fix spelling and grammar. Press Escape to cancel.
 
-The first time, grammar needs a one-time download of about 300 MB. After that it works without internet.
+The first time, grammar needs a one-time download of about 100 MB. After that it works without internet.
 
 You will hear "Selection corrected", "Text corrected" or "No corrections needed". Press Ctrl + Z to undo. Press Shift + Alt + F8 to copy the text as it was before the last correction.
 
@@ -67,7 +67,7 @@ HOW TO USE THE FEATURES
 1. Spelling Correction (Alt + F8)
 Sirf kuch hissa theek karna ho to usay select karain, warna kuch select na karain to poora text theek hoga. Phir Alt + F8 press karain. Aik chota menu khulega: sirf spelling k liye 1, aur spelling k sath grammar k liye 2 press karain. Cancel karnay k liye Escape.
 
-Pehli dafa grammar k liye taqreeban 300 MB ka aik baar download hoga. Us k baad internet k baghair chalega.
+Pehli dafa grammar k liye taqreeban 100 MB ka aik baar download hoga. Us k baad internet k baghair chalega.
 
 Aap "Selection corrected", "Text corrected" ya "No corrections needed" sunaingay. Undo k liye Ctrl + Z press karain. Correction say pehlay wala text copy karnay k liye Shift + Alt + F8 press karain.
 

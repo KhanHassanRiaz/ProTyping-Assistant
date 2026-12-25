@@ -18,7 +18,7 @@ from voice import VoiceSession, paste_via_clipboard
 from sounds import beep
 from correction import TextCorrection, NotReady
 from engine import Engine
-from grammar import GrammarServer
+from grammar import GrammarModel
 from ui import ChoiceDialog, EngineSetup
 from spelling import SpellCorrector, add_user_word, protected_words, read_entries
 
@@ -143,22 +143,22 @@ def correct_text(text):
 
 text_correction = TextCorrection(correct_text, speak=speak_text, beep=beep)
 grammar_engine = Engine(os.path.join(documents_folder, "engine"))
-grammar_server = GrammarServer(grammar_engine)
+grammar_model = GrammarModel(grammar_engine)
 
 def correct_grammar(text):
     speak_text("Checking")
     spelled = correct_text(text)
-    return grammar_server.correct(spelled, protected_words(custom_map, custom_lines))
+    return grammar_model.correct(spelled, protected_words(custom_map, custom_lines))
 
-def start_grammar_server():
+def load_grammar_model():
     try:
-        grammar_server.start()
+        grammar_model.start()
     except Exception:
         pass  # it is tried again, and reported, when the user asks for grammar
 
-def start_grammar_server_in_background():
+def load_grammar_model_in_background():
     if grammar_engine.is_ready():
-        threading.Thread(target=start_grammar_server, daemon=True).start()
+        threading.Thread(target=load_grammar_model, daemon=True).start()
 
 def is_listening():
     return voice_session is not None and not voice_session.stopped.is_set()
@@ -269,7 +269,6 @@ def quit_program():
         return
     last_exit_time = current_time
     speak_text("exit")
-    grammar_server.close()
     time.sleep(0.5)
     os._exit(0)
 
@@ -375,7 +374,7 @@ if __name__ == "__main__":
 
     signal_helper = SignalHelper()
     settings_dialog = SettingsDialog()
-    engine_setup = EngineSetup(grammar_engine, speak_text, start_grammar_server_in_background)
+    engine_setup = EngineSetup(grammar_engine, speak_text, load_grammar_model_in_background)
 
     def on_choice(choice):
         if choice == "grammar" and not grammar_engine.is_ready():
@@ -410,7 +409,7 @@ if __name__ == "__main__":
     
     QTimer.singleShot(500, handle_show_settings)
     QTimer.singleShot(3000, offer_download_on_first_run)
-    start_grammar_server_in_background()
+    load_grammar_model_in_background()
     threading.Thread(target=load_spell_corrector, daemon=True).start()
 
     # Note: Wrap main hotkeys in threads to strictly prevent Windows input freezing

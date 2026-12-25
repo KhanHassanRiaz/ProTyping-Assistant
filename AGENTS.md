@@ -5,7 +5,7 @@ A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard
 ## Rules (from the upgrade brief)
 
 1. Study and reuse the existing systems; do not duplicate speech, settings, dictionary or clipboard handling.
-2. The corrector (phonetic spelling and LanguageTool) must work fully offline after the one-time download, with no API key.
+2. The corrector (phonetic spelling and grammar) must work fully offline after the one-time download, with no API key.
 3. Keep the installer small; download engine, data and Java runtime on first run with consent.
 4. Never change the user's meaning when correcting; only Tone polish may rewrite style, and only when asked.
 5. Everything is usable with keyboard and NVDA alone; announce every result by speech.
@@ -38,18 +38,19 @@ A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard
 ## Decisions (Phase 2)
 
 - Alt+F8 opens a two-item menu: spelling only, or spelling and grammar. Keys 1 and 2 also choose.
-- Grammar runs the spelling layer first. Lines with Roman Urdu are not sent to LanguageTool.
-- Style, redundancy and typographic suggestions are ignored; names and acronyms are not respelled.
-- Engine: LanguageTool 6.8 and Azul Zulu 17 JRE, pinned with SHA-256, under the app data folder.
-  (api.adoptium.net was offline for a security incident, so Temurin was not used.)
+- Grammar runs the spelling layer first. Lines with Roman Urdu are not corrected.
+- LanguageTool and Java were replaced by a local model (the owner chose it after a comparison):
+  an 8-bit ONNX export of `Unbabel/gec-t5_small`, about 97 MB, from a third-party Hugging Face
+  repository (`Alfre9s/ourfamilybook-grammar`), pinned by revision and SHA-256.
+- Open before any sale: the model is labelled Apache-2.0, but its training data (cLang-8) is
+  non-commercial.
+- The model's answer is checked sentence by sentence and dropped if it swaps words, numbers or
+  pronouns, moves a "not", or looks cut short or padded. Missing a fix is better than changing meaning.
+- Links, addresses, emoji and non-Latin text are never sent to the model; custom words, chat
+  shorthand, numbers, file names and handles are restored.
 - The download is offered once at first start and again when grammar is chosen without it.
-- Nothing is pasted if the user switched windows while the text was being checked.
-- The Java server is tied to the app with a Windows job object, so it never outlives it.
-- `language-tool-python` is not used: it retried endlessly on slow or proxied PCs, opened a console
-  window and could leave Java running. `grammar.py` starts the server and calls its local API itself.
-- Nothing stays selected while text is checked; it is compared again before pasting.
-
-- Each line is checked up to three times, because one fix can reveal another.
+- Nothing is pasted if the user switched windows or the text changed while it was being checked.
+- Nothing stays selected while text is checked.
 - Tone polish is not being built for now. Alt+F10 and Alt+F11 keep their current jobs.
 - The custom dictionary stays a text file edited in Notepad.
 - Arrow keys are sent with `keybd_event`: `keyboard.send("right")` is the keypad key and leaves text

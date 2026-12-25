@@ -97,6 +97,12 @@ class SpellingTest(unittest.TestCase):
         self.assertEqual(words, {"pqs", "proquiz", "simulator", "khan", "devs"})
 
 
+class LocalWordTest(unittest.TestCase):
+    def test_everyday_urdu_words_in_english_are_not_respelled(self):
+        line = "I pray namaz and keep roza before iftar"
+        self.assertEqual(_corrector.correct(line, set()), line)
+
+
 class DictionaryFileTest(unittest.TestCase):
     """The user edits these files in Notepad, which can save in several encodings."""
 

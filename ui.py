@@ -83,8 +83,8 @@ class EngineSetup(QObject):
         if self.busy:
             self._say("The grammar files are still downloading")
             return
-        self._ask("Grammar correction needs a one-time download of about 300 megabytes "
-                     "to work offline. It uses about 600 megabytes of disk space. Download now?",
+        self._ask("Grammar correction needs a one-time download of about 100 megabytes "
+                     "to work offline. Download now?",
                   QMessageBox.Yes | QMessageBox.No, QMessageBox.No, QMessageBox.Yes)
 
     def _ask(self, text, buttons, default, accept):

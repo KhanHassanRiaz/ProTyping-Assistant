@@ -1,104 +1,135 @@
 import os
 import sys
 import unittest
-from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import grammar
 
 
-def match(line, wrong, right, issue="grammar", rule="SOME_RULE", category="GRAMMAR"):
-    return SimpleNamespace(offset=line.index(wrong), error_length=len(wrong), replacements=[right, "other"],
-                           rule_issue_type=issue, rule_id=rule, category=category)
+def fix(text, answers=None, protected=frozenset()):
+    """answers maps a sentence sent to the model onto what the model replies."""
+    sent = []
 
+    def generate(sentence):
+        sent.append(sentence)
+        return (answers or {}).get(sentence, sentence)
 
-def fix(text, *rules, protected=frozenset()):
-    """rules are (wrong, right) or (wrong, right, {match fields})."""
-    lines = text.splitlines()
-
-    def check(line):
-        # Like the engine, nothing more to report once a line has been corrected.
-        if line not in lines:
-            return []
-        return [match(line, r[0], r[1], **(r[2] if len(r) > 2 else {})) for r in rules if r[0] in line]
-
-    return grammar.apply_corrections(text, check, protected)
+    fix.sent = sent
+    return grammar.apply_corrections(text, generate, protected)
 
 
 class GrammarTest(unittest.TestCase):
-    def test_all_matches_are_applied_with_the_first_replacement(self):
-        self.assertEqual(fix("he go to school 🙂 yesterday", ("go", "went"), ("school", "the school")),
-                         "he went to the school 🙂 yesterday")
+    def test_the_models_correction_is_used(self):
+        self.assertEqual(fix("He have a car.", {"He have a car.": "He has a car."}), "He has a car.")
 
-    def test_a_line_is_checked_again_until_nothing_changes(self):
-        steps = {"he dont know": ("dont", "don't"), "he don't know": ("don't", "doesn't")}
+    def test_sentences_and_lines_are_sent_separately_and_breaks_are_kept(self):
+        answers = {"He go.": "He goes.", "She go.": "She goes."}
+        self.assertEqual(fix("He go.  She go.\r\n\r\nHe go.", answers), "He goes.  She goes.\r\n\r\nHe goes.")
 
-        def check(line):
-            return [match(line, *steps[line])] if line in steps else []
+    def test_roman_urdu_lines_are_not_sent(self):
+        fix("mujhe aap se kaam hai")
+        self.assertEqual(fix.sent, [])
 
-        self.assertEqual(grammar.apply_corrections("he dont know", check, set()), "he doesn't know")
+    def test_emoji_urdu_links_and_addresses_are_never_sent(self):
+        text = "see you there 🙂 میرا نام https://x.com/teh or ali.khan@x.com now please"
+        self.assertEqual(fix(text), "See you there 🙂 میرا نام https://x.com/teh or ali.khan@x.com now please")
+        self.assertEqual(fix.sent, ["see you there", "now please"])
 
-    def test_suggestions_that_keep_flipping_stop(self):
-        calls = []
+    def test_protected_words_are_kept_and_other_fixes_still_apply(self):
+        answers = {"ProQuiz r he go u": "Pro Quiz are he goes you"}
+        self.assertEqual(fix("ProQuiz r he go u", answers, {"proquiz"}), "ProQuiz r he goes u")
 
-        def check(line):
-            calls.append(line)
-            return [match(line, *(("a", "an") if line == "a apple" else ("an", "a")))]
+    def test_numbers_and_code_are_not_changed(self):
+        answers = {"pay Rs. 2500 for x = <b> now": "pay Rs .2500 for x equals b now"}
+        self.assertEqual(fix("pay Rs. 2500 for x = <b> now", {"pay Rs.": "pay Rs."}), "Pay Rs. 2500 for x = <b> now")
+        self.assertEqual(fix("it cost 2500 rupees", {"it cost 2500 rupees": "It costs 25,000 rupees"}),
+                         "It costs 2500 rupees")
 
-        grammar.apply_corrections("a apple", check, set())
-        self.assertLessEqual(len(calls), grammar.MAX_PASSES)
+    def test_punctuation_may_be_added_after_a_protected_word(self):
+        self.assertEqual(fix("Dear ProQuiz we is here", {"Dear ProQuiz we is here": "Dear ProQuiz, we are here"},
+                             {"proquiz"}), "Dear ProQuiz, we are here")
 
-    def test_one_letter_chat_words_are_left_alone(self):
-        self.assertEqual(fix("u r great", ("u r", "you are")), "u r great")
+    def test_no_full_stop_is_added_but_a_question_mark_is(self):
+        self.assertEqual(fix("He go home", {"He go home": "He goes home."}), "He goes home")
+        self.assertEqual(fix("Where you are going", {"Where you are going": "Where are you going?"}),
+                         "Where are you going?")
 
-    def test_overlapping_matches_keep_the_first(self):
-        self.assertEqual(fix("he go home", ("he go", "he goes"), ("go", "went")), "he goes home")
+    def test_capitals_and_doubled_words(self):
+        self.assertEqual(fix("the the time i spent, i'm sure"), "The time I spent, I'm sure")
+        self.assertEqual(fix("ok thanks"), "ok thanks")
 
-    def test_line_breaks_are_kept_and_roman_urdu_lines_are_not_sent(self):
-        text = "he go\r\n\r\nmujhe aap se kaam hai go\nshe go"
-        self.assertEqual(fix(text, ("go", "goes")), "he goes\r\n\r\nmujhe aap se kaam hai go\nshe goes")
+    def test_mistakes_the_model_leaves_behind(self):
+        self.assertEqual(fix("your welcome"), "You're welcome")
+        self.assertEqual(fix("whats your name"), "What's your name")
+        self.assertEqual(fix("your welcome letter came"), "Your welcome letter came")
+        self.assertEqual(fix("I sent it, kindly check", {"I sent it, kindly check": "I sent it. kindly check"}),
+                         "I sent it. Kindly check")
+        self.assertEqual(fix("bring fruit e.g. apples"), "Bring fruit e.g. apples")
 
-    def test_custom_words_and_shorthand_are_not_changed(self):
-        text = "ProQuiz plz"
-        self.assertEqual(fix(text, ("ProQuiz", "Pro Quiz"), ("plz", "ply"), protected={"proquiz"}), text)
+    def unchanged(self, line, answer):
+        self.assertEqual(fix(line, {line: answer}), line)
 
-    def test_names_are_not_respelled(self):
-        spelling = {"issue": "misspelling", "category": "TYPOS"}
-        text = "ask Hassan and NVDA"
-        self.assertEqual(fix(text, ("Hassan", "Hessian", spelling), ("NVDA", "NADA", spelling)), text)
+    def test_words_and_numbers_are_never_swapped_for_others(self):
+        self.unchanged("I pray namaz five times a day", "I pray twice a day")
+        self.unchanged("I need five copies today", "I need six copies today")
+        self.unchanged("You should go not him", "You should not go to him")
 
-    def test_addresses_are_not_changed(self):
-        text = "mail ali.khan@x.com or https://x.com/teh now"
-        self.assertEqual(fix(text, ("khan", "Khan"), ("teh", "the")), text)
+    def test_an_unknown_word_is_not_turned_into_an_english_one(self):
+        self.unchanged("I pray namaz five times a day", "I pray for names five times a day")
+        self.unchanged("That was so funny", "That was such fun")
+        for wrong, right in (("He work there", "He works there"), ("It is schedule today", "It is scheduled today"),
+                             ("She marry him yesterday", "She married him yesterday"),
+                             ("The bus stop there now", "The bus stopped there now"),
+                             ("If you needs it", "If you need it"), ("I feeds the cat", "I feed the cat"),
+                             ("I am here .Where are you", "I am here. Where are you")):
+            self.assertEqual(fix(wrong, {wrong: right, "I am here .Where are you": "I am here. Where are you"}), right)
 
-    def test_wording_and_typography_suggestions_are_ignored(self):
-        text = 'very unique "word"...'
-        self.assertEqual(fix(text, ("very unique", "unique", {"issue": "style", "category": "STYLE"}),
-                             ('"word"', "“word”", {"rule": "EN_QUOTES"}),
-                             ("...", "…", {"rule": "ELLIPSIS"})), text)
+    def test_who_is_being_talked_about_never_changes(self):
+        self.unchanged("He told me that you are ill", "He told me that I was ill")
+        self.unchanged("He asked me where you are", "He asked me where I was")
+        self.unchanged("My teacher said you are absent", "My teacher said we are absent")
 
-    def test_offsets_are_converted_from_the_servers_utf16(self):
-        reply = {"matches": [{"offset": 3, "length": 2, "replacements": [{"value": "goes"}],
-                              "rule": {"id": "X", "issueType": "grammar", "category": {"id": "GRAMMAR"}}}]}
-        (found,) = grammar.parse_matches("\U0001F642 go", reply)
-        self.assertEqual((found.offset, found.error_length, found.replacements), (2, 2, ["goes"]))
-        reply["matches"][0].update(offset=0, length=4)
-        (found,) = grammar.parse_matches("a\U0001F642b", reply)
-        self.assertEqual((found.offset, found.error_length), (0, 3))
+    def test_normal_corrections_still_pass_the_checks(self):
+        for wrong, right in (("Yesterday I buy a phone", "Yesterday I bought a phone"),
+                             ("He suggested me to wait", "He suggested I wait"),
+                             ("Where you are going", "Where are you going"),
+                             ("We was busy but it is solve", "We were busy but it is resolved"),
+                             ("I am agree with you", "I agree with you"),
+                             ("Buy milk,eggs and bread", "Buy milk, eggs and bread")):
+            self.assertEqual(fix(wrong, {wrong: right}), right)
 
-    def test_spell_checker_keeps_the_spelling_layers_caution(self):
-        spelling = {"issue": "misspelling", "category": "TYPOS"}
-        for wrong, right in (("sooo", "soon"), ("kidher", "kidder"), ("jaana", "Jana"),
-                             ("usama", "us")):
-            line = f"{wrong} nice"
-            self.assertEqual(fix(line, (wrong, right, spelling)), line)
-        self.assertEqual(fix("teh end", ("teh", "the", spelling)), "the end")
+    def test_the_models_spacing_is_not_accepted(self):
+        self.unchanged("- buy milk today", "-buy milk today")
+        self.unchanged("He said \u201cI am busy\u201d and left", "He said \u201c I am busy \u201d and left")
 
-    def test_a_match_without_replacement_is_ignored(self):
-        empty = SimpleNamespace(offset=0, error_length=2, replacements=[], rule_issue_type="grammar",
-                                rule_id="X", category="GRAMMAR")
-        self.assertEqual(grammar.apply_corrections("he go", lambda line: [empty], set()), "he go")
+    def test_file_names_paths_handles_and_emoticons_are_kept(self):
+        for line in ("Send me report.pdf please", "I bought it from daraz.pk today", "Send it to @ali now",
+                     "Thank you so much :D", "It is in C:/Users/me now"):
+            self.unchanged(line, line.replace(".", ". ").replace("@", " @").replace(":", " :"))
+
+    def test_abbreviations_do_not_start_a_sentence(self):
+        for line in ("Meet at 5 p.m. in room two", "The match is on Mon. at five",
+                     "Send a file e.g. the old one", "Ask Dr. ahmed about it"):
+            self.assertEqual(fix(line), line)
+
+    def test_common_slips_are_fixed(self):
+        self.assertEqual(fix("your the best"), "You're the best")
+        self.assertEqual(fix("im sure i cant go"), "I'm sure I can't go")
+
+    def test_an_answer_that_loses_or_invents_text_is_ignored(self):
+        line = "Please send the file to me today"
+        for bad in ("", "File.", line + " fg." * 20):
+            self.assertEqual(fix(line, {line: bad}), line)
+
+    def test_an_answer_that_drops_a_negation_is_ignored(self):
+        line = "Please do not delete the file"
+        self.assertEqual(fix(line, {line: "Please do delete the file"}), line)
+        self.assertEqual(fix("He dont know", {"He dont know": "He doesn't know"}), "He doesn't know")
+
+    def test_an_extremely_long_sentence_is_left_alone(self):
+        fix("word " * 300)
+        self.assertEqual(fix.sent, [])
 
 
 if __name__ == "__main__":

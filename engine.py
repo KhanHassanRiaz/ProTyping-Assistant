@@ -1,39 +1,32 @@
-"""The offline grammar engine: LanguageTool plus its own Java, downloaded once."""
+"""The offline grammar model, downloaded once."""
 import hashlib
 import os
 import shutil
 import tempfile
 import urllib.request
-import zipfile
 from dataclasses import dataclass
-
-LANGUAGE_TOOL_VERSION = "6.8"
 
 
 @dataclass(frozen=True)
 class Part:
-    name: str
+    name: str  # the file name, in the model folder
     url: str
     sha256: str
     size: int
-    folder: str  # where it is installed, under the engine folder
-    check: str   # a file that exists only when the install is complete
 
 
+# An 8-bit ONNX export of Unbabel/gec-t5_small (Apache-2.0), pinned to one revision.
+_BASE = "https://huggingface.co/Alfre9s/ourfamilybook-grammar/resolve/fe8bf126105818519c1c0d82a127202a893f17d3/"
 PARTS = (
-    Part("Java",
-         "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-win_x64.zip",
-         "7ac4b62ed405c724dfd5731442f77a655d0bfc8dd3e92921702292280aa75f55",
-         43_879_600, "jre", "bin/java.exe"),
-    # The checksum is the one language_tool_python ships for this version.
-    Part("LanguageTool",
-         "https://github.com/jxmorris12/language_tool_python/releases/download/"
-         f"LanguageTool-{LANGUAGE_TOOL_VERSION}/LanguageTool-{LANGUAGE_TOOL_VERSION}.zip",
-         "6a7f6b67b779ae9505f7579f0c41453ea8d1bd72ae750bdc2c55ba974281467d",
-         258_510_816, f"LanguageTool-{LANGUAGE_TOOL_VERSION}", "languagetool-server.jar"),
+    Part("encoder_model_quantized.onnx", _BASE + "onnx/encoder_model_quantized.onnx",
+         "e0471134a5056029aa0e70f7d79163bffdf8727d9fc0b5c3f2ff2d52ddd13f60", 35_518_131),
+    Part("decoder_model_merged_quantized.onnx", _BASE + "onnx/decoder_model_merged_quantized.onnx",
+         "a95be6b45241b8f974310bd82a4c0a381a6db4e6e724feb7bf037307b9342be2", 58_611_377),
+    Part("tokenizer.json", _BASE + "tokenizer.json",
+         "5a1e6d0393c72d2c17483eddef327a7090c9a51989f8f2ebc52d5322dcbcacac", 2_422_434),
 )
 
-REQUIRED_FREE_BYTES = 1_200_000_000
+REQUIRED_FREE_BYTES = 300_000_000
 
 
 class DownloadError(Exception):
@@ -51,37 +44,32 @@ class Engine:
         self.parts = parts
         self.open_url = open_url
 
-    @property
-    def java_folder(self):
-        return os.path.join(self.root, "jre", "bin")
-
-    def _installed(self, part):
-        return os.path.isfile(os.path.join(self.root, part.folder, part.check))
+    def path(self, name):
+        return os.path.join(self.root, "model", name)
 
     def is_ready(self):
-        return all(self._installed(part) for part in self.parts)
+        return all(os.path.isfile(self.path(part.name)) for part in self.parts)
 
     def delete(self):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def download(self, report):
-        """Install whatever is missing. report(percent) is called as bytes arrive."""
-        missing = [part for part in self.parts if not self._installed(part)]
+        """Fetch whatever is missing. report(percent) is called as bytes arrive."""
+        missing = [part for part in self.parts if not os.path.isfile(self.path(part.name))]
         total = sum(part.size for part in missing)
         done = 0
-        os.makedirs(self.root, exist_ok=True)
+        os.makedirs(os.path.join(self.root, "model"), exist_ok=True)
         for name in os.listdir(self.root):  # left behind if the app was closed mid-download
             if name.startswith("tmp"):
                 shutil.rmtree(os.path.join(self.root, name), ignore_errors=True)
         if total > 1_000_000 and shutil.disk_usage(self.root).free < REQUIRED_FREE_BYTES:
             raise DownloadError("Not enough free disk space")
         for part in missing:
-            # Everything is built in a temporary folder and moved into place at the
-            # end, so a failed download never looks installed.
+            # A file is moved into place only when complete and verified.
             with tempfile.TemporaryDirectory(dir=self.root) as temp:
-                archive = os.path.join(temp, "download.zip")
+                unfinished = os.path.join(temp, part.name)
                 digest = hashlib.sha256()
-                with self.open_url(part.url) as source, open(archive, "wb") as out:
+                with self.open_url(part.url) as source, open(unfinished, "wb") as out:
                     while chunk := source.read(256 * 1024):
                         out.write(chunk)
                         digest.update(chunk)
@@ -89,11 +77,5 @@ class Engine:
                         report(min(99, done * 100 // total))
                 if digest.hexdigest() != part.sha256:
                     raise DownloadError(f"The {part.name} download is damaged")
-                unpacked = os.path.join(temp, "unpacked")
-                with zipfile.ZipFile(archive) as z:
-                    z.extractall(unpacked)
-                (top,) = os.listdir(unpacked)
-                target = os.path.join(self.root, part.folder)
-                shutil.rmtree(target, ignore_errors=True)
-                os.replace(os.path.join(unpacked, top), target)
+                os.replace(unfinished, self.path(part.name))
         report(100)

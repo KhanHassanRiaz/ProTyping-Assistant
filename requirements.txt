@@ -7,3 +7,6 @@ SpeechRecognition
 symspellpy
 metaphone
 jellyfish
+numpy
+onnxruntime
+tokenizers
