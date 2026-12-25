@@ -94,16 +94,11 @@ if not os.path.exists(voice_corrections_path):
         pass
 
 instructions_dest_path = os.path.join(documents_folder, "instructions.txt")
-if not os.path.exists(instructions_dest_path):
-    bundled_instructions_path = get_resource_path("instructions.txt")
-    if os.path.exists(bundled_instructions_path):
-        try:
-            shutil.copyfile(bundled_instructions_path, instructions_dest_path)
-        except Exception:
-            pass
-    else:
-        with open(instructions_dest_path, "w", encoding="utf-8") as f:
-            f.write("")
+# Copied on every start, so an upgrade brings the new guide.
+try:
+    shutil.copyfile(get_resource_path("instructions.txt"), instructions_dest_path)
+except OSError:
+    pass
 
 def load_dictionaries():
     global custom_map, custom_lines, voice_fixes_map

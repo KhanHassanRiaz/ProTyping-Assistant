@@ -1,6 +1,6 @@
 # ProTyping Assistant
 
-ProTyping Assistant is a Windows desktop typing helper that runs in the background and provides spelling suggestions, online English and Urdu voice typing, and custom text expansion shortcuts.
+ProTyping Assistant is a Windows desktop typing helper that runs in the background and provides offline spelling and grammar correction, online English and Urdu voice typing, and custom text expansion shortcuts.
 
 ## Features
 
@@ -21,7 +21,7 @@ ProTyping Assistant is a Windows desktop typing helper that runs in the backgrou
 
 ## Project structure
 
-- `main.py` — main application logic (hotkeys, suggestions, voice typing, settings).
+- `main.py` — main application logic (hotkeys, voice typing, settings).
 - `engine.py`, `grammar.py`, `ui.py` — the model download, grammar correction and the Alt+F8 menu.
 - `spelling.py`, `correction.py` — the spelling corrector and how it reads and replaces text.
 - `voice.py` — voice typing (microphone, recognition, pasting).
@@ -73,6 +73,10 @@ The app creates/uses editable files in its state folder:
 
 - `custom_dictionary.txt` — map short codes to expanded text, e.g. `PK: Pakistan`
 - `voice_corrections.txt` — map misheard phrases/words to corrected output
+
+## Credits
+
+Grammar correction uses [Unbabel/gec-t5_small](https://huggingface.co/Unbabel/gec-t5_small) (labelled Apache-2.0), in the 8-bit ONNX form published at [Alfre9s/ourfamilybook-grammar](https://huggingface.co/Alfre9s/ourfamilybook-grammar). It is downloaded on first use and is not part of the installer.
 
 ## License
 

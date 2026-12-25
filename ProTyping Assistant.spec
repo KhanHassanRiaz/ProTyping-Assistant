@@ -31,7 +31,10 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    # Pulled in through optional imports of the libraries above; never used.
+    excludes=['scipy', 'pandas', 'lxml', 'cryptography', 'PIL', 'pydantic', 'pydantic_core', 'soundfile',
+              'torch', 'transformers', 'matplotlib', 'onnxruntime.transformers', 'onnxruntime.quantization',
+              'onnxruntime.tools'],
     noarchive=False,
     optimize=0,
 )
