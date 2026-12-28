@@ -39,7 +39,7 @@ class CorrectionTest(unittest.TestCase):
         self.spoken = []
         self.beeps = []
 
-    def make(self, app, correct=lambda text: text.replace("teh", "the")):
+    def make(self, app, correct=lambda text, selected: text.replace("teh", "the")):
         for target, name, value in (
             (correction.keyboard, "send", app.send),
             (correction, "_press_right", lambda: app.send("right")),
@@ -64,6 +64,18 @@ class CorrectionTest(unittest.TestCase):
         self.assertEqual(self.spoken, ["Selection corrected"])
         self.assertNotIn("ctrl+a", app.keys)
         self.assertEqual(app.clipboard, "user clipboard")
+
+    def test_the_corrector_is_told_whether_the_text_was_selected(self):
+        seen = []
+        for selection in ("teh", ""):
+            self.make(FakeApp("teh", selection), lambda text, selected: seen.append(selected) or text).run()
+        self.assertEqual(seen, [True, False])
+
+    def test_the_new_spelling_of_one_selected_word_is_spoken(self):
+        app = FakeApp("teh end", selection="teh ")
+        self.make(app).run()
+        self.assertEqual(self.spoken, ["Corrected to the"])
+        self.assertEqual(self.beeps, [1000])
 
     def test_without_a_selection_the_whole_text_is_corrected(self):
         app = FakeApp("teh one and teh two")
@@ -93,7 +105,7 @@ class CorrectionTest(unittest.TestCase):
         self.assertEqual(app.clipboard, "user clipboard")
 
     def test_a_failure_is_spoken_and_clipboard_restored(self):
-        def broken(text):
+        def broken(text, selected):
             raise ValueError
 
         app = FakeApp("teh", selection="teh")
@@ -102,7 +114,7 @@ class CorrectionTest(unittest.TestCase):
         self.assertEqual(app.clipboard, "user clipboard")
 
     def test_pressed_before_the_dictionary_is_ready(self):
-        def not_ready(text):
+        def not_ready(text, selected):
             raise correction.NotReady
 
         app = FakeApp("teh", selection="teh")
@@ -110,7 +122,7 @@ class CorrectionTest(unittest.TestCase):
         self.assertEqual(self.spoken, ["Still loading, try again"])
 
     def test_no_failure_leaves_everything_selected(self):
-        def broken(text):
+        def broken(text, selected):
             raise correction.NotReady
 
         app = FakeApp("teh")
@@ -140,7 +152,7 @@ class CorrectionTest(unittest.TestCase):
             if got:
                 voice.paste_lock.release()
 
-        def correct(text):
+        def correct(text, selected):
             other = threading.Thread(target=try_lock)
             other.start()
             other.join()
@@ -152,7 +164,7 @@ class CorrectionTest(unittest.TestCase):
     def test_nothing_is_pasted_if_the_user_moved_to_another_window(self):
         app = FakeApp("teh", selection="teh")
 
-        def slow(text):
+        def slow(text, selected):
             app.window = 2
             return "the"
 
@@ -163,20 +175,20 @@ class CorrectionTest(unittest.TestCase):
 
     def test_the_correction_can_be_chosen_per_run(self):
         app = FakeApp("teh", selection="teh")
-        self.make(app).run(lambda text: "other")
+        self.make(app).run(lambda text, selected: "other")
         self.assertEqual(app.text, "other")
 
     def test_text_is_not_left_selected_while_it_is_checked(self):
         app = FakeApp("teh")
         seen = []
-        self.make(app, lambda text: seen.append(app.selection) or "the").run()
+        self.make(app, lambda text, selected: seen.append(app.selection) or "the").run()
         self.assertEqual(seen, [""])
         self.assertEqual(app.text, "the")
 
     def test_nothing_is_pasted_if_the_text_changed_during_the_check(self):
         app = FakeApp("teh")
 
-        def user_types(text):
+        def user_types(text, selected):
             app.text = "teh and more"
             return "the"
 
@@ -188,7 +200,7 @@ class CorrectionTest(unittest.TestCase):
     def test_nothing_is_pasted_if_the_selection_was_dropped(self):
         app = FakeApp("teh end", selection="teh")
 
-        def user_clicks(text):
+        def user_clicks(text, selected):
             app.selection = ""
             return "the"
 
@@ -199,7 +211,7 @@ class CorrectionTest(unittest.TestCase):
         app = FakeApp("teh")
         calls = []
 
-        def correct(text):
+        def correct(text, selected):
             calls.append(text)
             tool.run()
             return text

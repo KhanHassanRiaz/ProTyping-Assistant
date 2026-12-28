@@ -67,7 +67,7 @@ class TextCorrection:
             message = "Correction failed"
         finally:
             self._busy.release()
-        if message.endswith("corrected"):
+        if message.endswith("corrected") or message.startswith("Corrected to"):
             self.beep(1000, 100)
         self.speak(message)
 
@@ -88,7 +88,7 @@ class TextCorrection:
                 return "No text found"
             if len(text) > MAX_LENGTH:
                 return "Text is too long"
-            fixed = correct(text)
+            fixed = correct(text, selected)
             if fixed == text:
                 return "No corrections needed"
             if _window_handle() != window:
@@ -102,6 +102,8 @@ class TextCorrection:
             self.original = text
             pyperclip.copy(clipboard)  # paste_via_clipboard puts this back afterwards
             paste_via_clipboard(fixed)
+            if selected and len(text.split()) == 1:
+                return f"Corrected to {fixed.strip()}"  # one word is a guess, so say it
             return "Selection corrected" if selected else "Text corrected"
         finally:
             pyperclip.copy(clipboard)

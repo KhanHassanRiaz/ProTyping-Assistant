@@ -97,6 +97,50 @@ class SpellingTest(unittest.TestCase):
         self.assertEqual(words, {"pqs", "proquiz", "simulator", "khan", "devs"})
 
 
+def fix_selected(text, protected=frozenset()):
+    return _corrector.correct(text, protected, selected=True)
+
+
+class SelectedTextTest(unittest.TestCase):
+    """Selecting text says "this is wrong", so the cautious guesses for whole texts do not apply."""
+
+    def test_one_selected_word_is_corrected(self):
+        for wrong, right in (("thay", "they"), ("tha", "the"), ("thi", "this"), ("nite", "night"), ("plz", "please"),
+                             ("dont", "don't"), ("calender", "calendar"), ("wether", "whether"), ("fone", "phone"),
+                             ("shcool", "school"), ("suprise", "surprise"), ("chekc", "check"), ("wrok", "work"),
+                             ("embarass", "embarrass"), ("dissapoint", "disappoint"), ("collegue", "colleague"),
+                             ("finaly", "finally"), ("hllo", "hello"), ("wensday", "wednesday"), ("lisen", "listen"),
+                             ("Becuse", "Because"), ("Techer", "Teacher"), ("TEH", "THE"), ("freind ", "friend "),
+                             ("nolij", "knowledge"), ("freind,", "friend,")):
+            self.assertEqual(fix_selected(wrong), right)
+
+    def test_a_correct_selected_word_is_untouched(self):
+        for word in ("friend", "School", "phone", "btw", "wifi", "namaz", "nahi", "theek", "a.b@x.com", "v2.1", "don't"):
+            self.assertEqual(fix_selected(word), word)
+
+    def test_the_custom_dictionary_still_wins(self):
+        self.assertEqual(fix_selected("thay", {"thay"}), "thay")
+        self.assertEqual(fix_selected("my freind", {"freind"}), "my freind")
+
+    def test_english_mistakes_next_to_roman_urdu_are_corrected(self):
+        self.assertEqual(fix_selected("mera freind hai"), "mera friend hai")
+        self.assertEqual(fix_selected("please recieve the file jaldi"), "please receive the file jaldi")
+        self.assertEqual(fix_selected("i saw my Freind today"), "i saw my Friend today")
+
+    def test_a_selected_roman_urdu_message_is_not_turned_into_english(self):
+        for line in ("kitnay baje aao gay", "main ghar jaa rahi hu", "ye kaam kar do", "tum ne khana khaya ya nahi",
+                     "han bhai mujhe nahi pata, aap kaisay hain", "mera dost kal lahore jaye ga",
+                     "mujhe batana kab milna hai", "woh bohat acha larka hai", "main samajh gaya hoon",
+                     "aap ki tabiyat kaisi hai", "zindagi mein sabar karna chahiye", "kal subah jaldi uthna hai",
+                     "ammi ne kaha hai ghar aa jao", "mujhay paisay chahiye", "yeh kitab bohat achi hai",
+                     "woh kaam nahi karte"):
+            self.assertEqual(fix_selected(line), line)
+
+    def test_names_in_a_selected_sentence_are_untouched(self):
+        for line in ("Riaz sent it to Zainab", "I met Rizwan and Zubair", "ask Hassan or Imran about it", "ask Sadia please"):
+            self.assertEqual(fix_selected(line), line)
+
+
 class LocalWordTest(unittest.TestCase):
     def test_everyday_urdu_words_in_english_are_not_respelled(self):
         line = "I pray namaz and keep roza before iftar"

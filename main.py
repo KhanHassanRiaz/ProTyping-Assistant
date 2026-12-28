@@ -130,19 +130,21 @@ def load_spell_corrector():
     global spell_corrector
     spell_corrector = SpellCorrector(sym_spell)
 
-def correct_text(text):
+def correct_text(text, selected=False):
     if spell_corrector is None:
         raise NotReady
     load_dictionaries()  # pick up words added since start-up
-    return spell_corrector.correct(text, protected_words(custom_map, custom_lines))
+    return spell_corrector.correct(text, protected_words(custom_map, custom_lines), selected)
 
 text_correction = TextCorrection(correct_text, speak=speak_text, beep=beep)
 grammar_engine = Engine(os.path.join(documents_folder, "engine"))
 grammar_model = GrammarModel(grammar_engine)
 
-def correct_grammar(text):
+def correct_grammar(text, selected=False):
     speak_text("Checking")
-    spelled = correct_text(text)
+    spelled = correct_text(text, selected)
+    if selected and len(text.split()) == 1:
+        return spelled  # one word has no grammar, and must not gain a capital
     return grammar_model.correct(spelled, protected_words(custom_map, custom_lines))
 
 def load_grammar_model():

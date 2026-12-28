@@ -33,8 +33,24 @@ jao ka kab kaha kahan kaisay kaise kal karain karein karna karo karun karoon kar
 khana ki kia kitna kitnay kitne kiya ko koi kuch kya kyun laykin lekin liya liye mainay
 mashallah mera meri milte mubarak mujhe nahi nahin ne paas paani pehlay pehle phir raha
 rahay rahe rahi sab sahi salam saath se shukriya sirf tha thay theek thi tum tumhara
-jaana jana kidher kidhar mjhe nai pta krna pary parhna
+jaana jana kidher kidhar mjhe nai pta kaam karta karte karti krna pary parhna
 waghera walaikum wala wali woh wohi yaar yahan yeh zaroor zyada
+""".split())
+
+# Used only for text the user selected. Chat spellings and slips whose meaning is
+# clear but which are real words, too short, or too far from the right word to guess.
+SELECTED_FIXES = dict(pair.split(":") for pair in """
+plz:please pls:please thx:thanks tnx:thanks ty:thanks u:you ur:your r:are gud:good gd:good nite:night
+tonite:tonight goin:going thru:through coz:because cuz:because bcoz:because enuf:enough abt:about
+tmrw:tomorrow msg:message gn:night
+thay:they tha:the thi:this nd:and fo:of si:is wsa:was hve:have wrk:work wnt:want wat:what thik:think
+wth:with fone:phone foto:photo wether:whether calender:calendar pleas:please mobil:mobile fourty:forty
+finaly:finally collegue:colleague buetiful:beautiful rember:remember thanx:thanks rong:wrong
+abl:able wensday:wednesday lisen:listen
+dont:don't cant:can't wont:won't isnt:isn't didnt:didn't doesnt:doesn't im:I'm ive:I've youre:you're
+thats:that's wasnt:wasn't werent:weren't arent:aren't hasnt:hasn't havent:haven't hadnt:hadn't
+couldnt:couldn't shouldnt:shouldn't wouldnt:wouldn't youll:you'll theyll:they'll youve:you've
+theyre:they're hes:he's shes:she's whats:what's heres:here's theres:there's aint:ain't
 """.split())
 
 PHONETIC_MIN_LENGTH = 4
@@ -50,6 +66,12 @@ DISTANT_EXTRA_LETTERS = 2
 ACRONYM_MAX_LENGTH = 5
 USER_WORD_COUNT = 999_999
 CLEAR_WINNER_RATIO = 10
+# For selected text: a rarer word is acceptable, and sounding alike counts for much but not everything.
+SELECTED_MIN_COUNT = 100_000
+SAME_SOUND_BONUS = 0.3
+# Next to Roman Urdu an unknown word is probably Urdu too, so only near-certain fixes.
+# 0.83 is one slip in six letters; it also guards capitalised words, often names.
+CERTAIN_CLOSENESS = 0.83
 
 
 def read_entries(path):
@@ -96,6 +118,12 @@ def _closeness(a, b):
     return 1 - jellyfish.damerau_levenshtein_distance(a, b) / max(len(a), len(b))
 
 
+def _match_case(word, best):
+    if word.isupper() and len(word) > 1:
+        return best.upper()
+    return best[0].upper() + best[1:] if word[0].isupper() else best
+
+
 def looks_roman_urdu(line):
     words = re.findall(r"[a-z]+", line.lower())
     hits = sum(word in ROMAN_URDU for word in words)
@@ -111,11 +139,25 @@ class SpellCorrector:
                 for key in _sound_keys(word):
                     self.index.setdefault(key, []).append(word)
 
-    def correct(self, text, protected):
-        return "".join(line if looks_roman_urdu(line) else self._correct_line(line, protected)
-                       for line in text.splitlines(keepends=True))
+    def correct(self, text, protected, selected=False):
+        """selected: the user picked this text out, so be less cautious, most of all
+        when it is a single word."""
+        if selected and len(text.split()) == 1:
+            return self._replace_words(text, lambda word, start: self._correct_selected_word(word, protected))
+        lines = []
+        for line in text.splitlines(keepends=True):
+            urdu = looks_roman_urdu(line)
+            if selected:
+                line = self._replace_words(
+                    line, lambda word, start: self._correct_word_in_selection(word, protected, urdu))
+            elif not urdu:
+                line = self._replace_words(
+                    line, lambda word, start: self._correct_word(word, protected, start))
+            lines.append(line)
+        return "".join(lines)
 
-    def _correct_line(self, line, protected):
+    def _replace_words(self, line, fix):
+        """Apply fix(word, starts_sentence) to every plain word."""
         def replace(match):
             chunk = match.group()
             start, core, end = re.match(r"^(\W*)(.*?)(\W*)$", chunk, re.DOTALL).groups()
@@ -124,7 +166,7 @@ class SpellCorrector:
                 return chunk
             before = line[:match.start()].rstrip(" \t\"'(")
             sentence_start = not before or before[-1] in ".!?"
-            return start + self._correct_word(core, protected, sentence_start) + end
+            return start + fix(core, sentence_start) + end
 
         return re.sub(r"\S+", replace, line)
 
@@ -150,6 +192,43 @@ class SpellCorrector:
         if word.isupper():
             return best.upper()
         return best.capitalize() if capitalised else best
+
+    def _correct_selected_word(self, word, protected):
+        """The user says this word is wrong: only a correct English word, a word of
+        theirs, known shorthand or known Roman Urdu stays as it is."""
+        lower = word.lower()
+        if lower in protected:
+            return word
+        best = SELECTED_FIXES.get(lower)
+        if (best is None and len(word) >= 3 and lower not in SHORTHAND and lower not in ROMAN_URDU
+                and lower not in NOT_MISSPELLINGS and lower not in self.sym_spell.words):
+            best = self._best_selected_match(lower)
+        return _match_case(word, best) if best else word
+
+    def _correct_word_in_selection(self, word, protected, urdu_line):
+        """One word of a longer selection; the user did not point at this very word."""
+        lower = word.lower()
+        if (not urdu_line and word.islower() and lower in SELECTED_FIXES
+                and lower not in protected and lower not in SHORTHAND and lower not in ROMAN_URDU):
+            return SELECTED_FIXES[lower]
+        fixed = self._correct_word(word, protected, True)
+        if (urdu_line or not word.islower()) and _closeness(lower, fixed.lower()) < CERTAIN_CLOSENESS:
+            return word
+        return fixed
+
+    def _best_selected_match(self, word):
+        keys = _sound_keys(word)
+        counts = self.sym_spell.words
+        found = {s.term for s in self.sym_spell.lookup(word, Verbosity.ALL, max_edit_distance=2)
+                 if s.term.isalpha()}
+        if len(word) >= PHONETIC_MIN_LENGTH:
+            found.update(w for key in keys for w in self.index.get(key, ())
+                         if len(w) >= len(word) + DISTANT_EXTRA_LETTERS
+                         and _similarity(word, w) >= PHONETIC_MIN_SIMILARITY)
+        return max((w for w in found if counts[w] >= SELECTED_MIN_COUNT and len(w) >= len(word) - 1),
+                   key=lambda w: (_closeness(word, w) + FREQUENCY_WEIGHT * math.log10(counts[w])
+                                  + SAME_SOUND_BONUS * bool(keys & _sound_keys(w))),
+                   default=None)
 
     def _best_match(self, word):
         keys = _sound_keys(word)

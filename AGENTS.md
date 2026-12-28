@@ -56,6 +56,16 @@ A Windows typing helper for blind and low-vision users (Python, PyQt5, `keyboard
 - Arrow keys are sent with `keybd_event`: `keyboard.send("right")` is the keypad key and leaves text
   selected when Num Lock is on.
 
+## Decisions (selected text)
+
+- The cautious rules above are for whole texts. Selected text is corrected more boldly, because
+  the user has pointed at it. The custom dictionary still wins.
+- One selected word: chat spellings, missing apostrophes, `thay`/`tha`/`thi` and rare or capitalised
+  words are corrected too. Other known Roman Urdu words stay ("nahi" would become "nazi").
+  The new word is spoken ("Corrected to they"), because it is a guess. It never goes to the grammar model.
+- A longer selection: a Roman Urdu word no longer stops its line, but in such a line only near-certain
+  fixes are made. These lines still do not go to the grammar model.
+
 ## Tests
 
 `python -m unittest discover tests`

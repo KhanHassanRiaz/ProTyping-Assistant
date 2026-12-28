@@ -16,9 +16,11 @@ Select some text to fix only that part, or select nothing to fix the whole text 
 
 The first time, grammar needs a one-time download of about 100 MB. After that it works without internet.
 
+If one word is not being fixed, select just that word and press Alt + F8. The app then corrects it more boldly and speaks the new word, for example "Corrected to they".
+
 You will hear "Selection corrected", "Text corrected" or "No corrections needed". Press Ctrl + Z to undo. Press Shift + Alt + F8 to copy the text as it was before the last correction.
 
-It works without internet. Lines written in Roman Urdu are left as they are. Words in your custom dictionary are never changed.
+It works without internet. When nothing is selected, lines with Roman Urdu are left as they are. Words in your custom dictionary are never changed.
 
 2. Voice Typing (Alt + F9)
 Press Alt + F9 to activate voice typing. You will hear a high-pitch beep indicating it is ready to listen.
@@ -69,9 +71,11 @@ Sirf kuch hissa theek karna ho to usay select karain, warna kuch select na karai
 
 Pehli dafa grammar k liye taqreeban 100 MB ka aik baar download hoga. Us k baad internet k baghair chalega.
 
+Agar koi aik lafz theek na ho raha ho to sirf us lafz ko select kar k Alt + F8 press karain. App usay theek kar k naya lafz bolay gi, maslan "Corrected to they".
+
 Aap "Selection corrected", "Text corrected" ya "No corrections needed" sunaingay. Undo k liye Ctrl + Z press karain. Correction say pehlay wala text copy karnay k liye Shift + Alt + F8 press karain.
 
-Yeh internet k baghair kaam karta hai. Roman Urdu wali lines ko nahi chhera jata. Custom dictionary k alfaz kabhi tabdeel nahi hotay.
+Yeh internet k baghair kaam karta hai. Jab kuch select na ho to Roman Urdu wali lines ko nahi chhera jata. Custom dictionary k alfaz kabhi tabdeel nahi hotay.
 
 2. Voice Typing (Alt + F9)
 Voice typing start karnay k liye Alt + F9 press karain. Aap ko aik high pitch beep sunai degi jis ka matlab hai k mic on ho gaya hai.
